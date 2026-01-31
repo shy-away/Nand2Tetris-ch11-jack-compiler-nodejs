@@ -1,0 +1,8 @@
+class Test {}
+// test single-line comment
+/*
+test multiline comment
+*/
+/**
+test API comment
+*/
