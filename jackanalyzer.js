@@ -413,7 +413,34 @@ class CompilationEngine {
   /**
    * Compiles a sequence of statements. Does not handle the enclosing curly brace tokens `{` and `}`.
    */
-  compileStatements() {}
+  compileStatements() {
+    const statementKeywords = ["LET", "IF", "WHILE", "DO", "RETURN"];
+
+    while (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      statementKeywords.includes(this.tokenizer.keyWord())
+    ) {
+      const currentStatement = this.tokenizer.keyWord();
+
+      switch (currentStatement) {
+        case "LET":
+          this.compileLet();
+          break;
+        case "IF":
+          this.compileIf();
+          break;
+        case "WHILE":
+          this.compileWhile();
+          break;
+        case "DO":
+          this.compileDo();
+          break;
+        case "RETURN":
+          this.compileReturn();
+          break;
+      }
+    }
+  }
 
   /**
    * Compiles a `let` statement.
