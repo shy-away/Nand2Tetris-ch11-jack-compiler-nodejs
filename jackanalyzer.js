@@ -42,6 +42,21 @@ class JackTokenizer {
   hasMoreTokens() {
     return this._tokens[this.currentTokenIndex + 1] !== undefined;
   }
+
+  /**
+   * Advance the JackTokenizer to the next command. (Doesn't check if there are more tokens; use `hasMoreTokens()`.)
+   */
+  advance() {
+    this.currentTokenIndex++;
+  }
+
+  /**
+   * Private helper method to get the current token.
+   * @returns string of the current token (as parsed by the constructor).
+   */
+  _currentToken() {
+    return this._tokens[this.currentTokenIndex];
+  }
 }
 
 class CompilationEngine {
@@ -80,3 +95,10 @@ if (isDir) {
 const tokenizer = new JackTokenizer(jackFiles[0]);
 
 console.log(tokenizer._tokens);
+
+console.log(tokenizer.hasMoreTokens());
+
+tokenizer.advance();
+
+console.log(tokenizer._currentToken());
+console.log(tokenizer.hasMoreTokens());
