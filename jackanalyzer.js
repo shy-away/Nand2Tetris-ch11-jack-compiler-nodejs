@@ -399,13 +399,13 @@ class CompilationEngine {
     this.process("IDENTIFIER");
 
     while (
-        this.tokenizer.tokenType() === "SYMBOL" &&
-        this.tokenizer.symbol() === ","
-      ) {
-        this.process("SYMBOL", ",");
+      this.tokenizer.tokenType() === "SYMBOL" &&
+      this.tokenizer.symbol() === ","
+    ) {
+      this.process("SYMBOL", ",");
 
-        this.process("IDENTIFIER");
-      }
+      this.process("IDENTIFIER");
+    }
 
     this.process("SYMBOL", ";");
   }
@@ -471,7 +471,34 @@ class CompilationEngine {
   /**
    * Compiles an `if` statement, possibly with a trailing `else` clause.
    */
-  compileIf() {}
+  compileIf() {
+    this.process("KEYWORD", "IF");
+
+    this.process("SYMBOL", "(");
+
+    this.compileExpression();
+
+    this.process("SYMBOL", ")");
+
+    this.process("SYMBOL", "{");
+
+    this.compileStatements();
+
+    this.process("SYMBOL", "}");
+
+    if (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      this.tokenizer.keyWord() === "ELSE"
+    ) {
+      this.process("KEYWORD", "ELSE");
+      
+      this.process("SYMBOL", "{");
+
+      this.compileStatements();
+
+      this.process("SYMBOL", "}");
+    }
+  }
 
   /**
    * Compiles a `while` statement.
