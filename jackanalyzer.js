@@ -7,8 +7,31 @@ const {
 } = require("node:fs");
 const path = require("node:path");
 
+/**
+ * Tokenizes Jack files. Ignores whitespace and supports single line, multi-line, and API comments.
+ */
 class JackTokenizer {
+  /**
+   * Create a new JackTokenizer.
+   * @param {string} jackFile The name of the file to be read and tokenized.
+   */
+  constructor(jackFile) {
+    let file;
 
+    try {
+      file = readFileSync(jackFile, "utf8");
+    } catch (err) {
+      throw err;
+    }
+
+    // strip comments
+    let fileNoComments = file.replace(/(\/\/.*\n)|(\/\*[\n\w\W]*?(?:\*\/))/g, " ");
+
+    // break into valid tokens
+    let tokenizingRegex = /(\"[\w\W\s]*?\")|(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)|(\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~)|\d+|([a-zA-Z_]+\w*)/g
+
+    this._tokens = fileNoComments.match(tokenizingRegex);
+  }
 }
 
 class CompilationEngine {
@@ -44,4 +67,6 @@ if (isDir) {
   outputName = path.basename(inputPath, ".jack");
 }
 
-console.log(jackFiles);
+const tokenizer = new JackTokenizer(jackFiles[0]);
+
+console.log(tokenizer._tokens);
