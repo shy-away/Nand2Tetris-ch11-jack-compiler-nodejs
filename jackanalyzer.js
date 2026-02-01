@@ -142,12 +142,17 @@ class CompilationEngine {
    * @param {string} input The name of the file to be compiled
    * @param {string} output The name of the output file
    */
-  constructor(input, output) {}
+  constructor(input, output) {
+    this.tokenizer = new JackTokenizer(input);
+    this.writer = createWriteStream(output);
+  }
 
   /**
    * Compiles a complete class.
    */
-  compileClass() {}
+  compileClass() {
+    console.log(this.tokenizer._tokens);
+  }
 
   /**
    * Compiles a static variable declaration, or a field declaration.
@@ -221,13 +226,19 @@ class CompilationEngine {
   compileExpressionList() {
     return 0;
   }
+
+  /**
+   * Closes the write stream.
+   */
+  close() {
+    this.writer.close();
+  }
 }
 
 const inputPath = process.argv[2];
 const isDir = lstatSync(inputPath).isDirectory();
 
 let jackFiles = [];
-let outputName = "";
 
 if (isDir) {
   jackFiles = readdirSync(inputPath)
@@ -240,8 +251,6 @@ if (isDir) {
     if (e.slice(0, 1) === e.slice(0, 1).toLocaleLowerCase())
       throw new Error("All Jack files must begin with a capital letter");
   });
-
-  outputName = path.basename(inputPath);
 } else {
   if (inputPath.slice(-5) !== ".jack")
     throw new Error("Supplied file must have extension .jack");
@@ -249,31 +258,15 @@ if (isDir) {
     throw new Error("Supplied file must begin with a capital letter");
 
   jackFiles.push(inputPath);
-  outputName = path.basename(inputPath, ".jack");
 }
 
-const tokenizer = new JackTokenizer(jackFiles[0]);
+for (const jackFile of jackFiles) {
+  let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: in chapter 11, make output .vm
+  outputFile = path.join(isDir ? inputPath : path.dirname(inputPath), outputFile);
 
-console.log(tokenizer._tokens);
+  const engine = new CompilationEngine(jackFile, outputFile);
 
-while (tokenizer.hasMoreTokens()) {
-  tokenizer.advance();
+  engine.compileClass();
 
-  switch (tokenizer.tokenType()) {
-    case "IDENTIFIER":
-      console.log(tokenizer.identifier());
-      break;
-    case "INT_CONST":
-      console.log(tokenizer.intVal());
-      break;
-    case "KEYWORD":
-      console.log(tokenizer.keyWord());
-      break;
-    case "STRING_CONST":
-      console.log(tokenizer.stringVal());
-      break;
-    case "SYMBOL":
-      console.log(tokenizer.symbol());
-      break;
-  }
+  engine.close();
 }
