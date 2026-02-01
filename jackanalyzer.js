@@ -445,7 +445,28 @@ class CompilationEngine {
   /**
    * Compiles a `let` statement.
    */
-  compileLet() {}
+  compileLet() {
+    this.process("KEYWORD", "LET");
+
+    this.process("IDENTIFIER");
+
+    if (
+      this.tokenizer.tokenType() === "SYMBOL" &&
+      this.tokenizer.symbol() === "["
+    ) {
+      this.process("SYMBOL", "[");
+
+      this.compileExpression();
+
+      this.process("SYMBOL", "]");
+    }
+
+    this.process("SYMBOL", "=");
+
+    this.compileExpression();
+
+    this.process("SYMBOL", ";");
+  }
 
   /**
    * Compiles an `if` statement, possibly with a trailing `else` clause.
