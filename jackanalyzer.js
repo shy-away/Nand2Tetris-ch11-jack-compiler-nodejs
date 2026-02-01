@@ -231,7 +231,7 @@ let outputName = "";
 
 if (isDir) {
   jackFiles = readdirSync(inputPath)
-    .filter((e) => e.endsWith(".vm"))
+    .filter((e) => e.endsWith(".jack"))
     .map((f) => path.join(inputPath, f));
 
   if (jackFiles.length === 0)
