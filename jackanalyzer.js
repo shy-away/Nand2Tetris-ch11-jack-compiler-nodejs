@@ -83,6 +83,52 @@ class JackTokenizer {
       throw new Error("Unknown token type");
     }
   }
+
+  /**
+   * Get the current keyword. Should only be used when tokenType() is KEYWORD.
+   * @returns The current keyword, as an all-uppercase string constant.
+   */
+  keyWord() {
+    return this._currentToken().toLocaleUpperCase();
+  }
+
+  /**
+   * Get the current symbol. Should only be used when tokenType() is SYMBOL.
+   * @returns The symbol that is the current token.
+   */
+  symbol() {
+    return this._currentToken();
+  }
+
+  /**
+   * Get the current identifier. Should only be used when tokenType() is IDENTIFIER.
+   * @returns The identifier that is the current token.
+   */
+  identifier() {
+    return this._currentToken();
+  }
+
+  /**
+   * Get the current integer. (Validates 0 <= int <= 32767.) Should only be used when tokenType() is INT_CONST.
+   * @returns The integer that is the current token, as a number.
+   */
+  intVal() {
+    const intToken = parseInt(this._currentToken());
+
+    if ((intToken > 32767) || (intToken < 0)) {
+      throw new Error("Integer outside of range 0..32767");
+    }
+
+    return intToken;
+  }
+
+  /**
+   * Get the current string. Should only be used when tokenType() is STRING_CONST.
+   * @returns The string that is the current token, without double quotes or newlines.
+   */
+  stringVal() {
+    return this._currentToken().slice(1, -1).replace(/\n/g, "");
+  }
 }
 
 class CompilationEngine {
@@ -125,6 +171,21 @@ console.log(tokenizer._tokens);
 while (tokenizer.hasMoreTokens()) {
   tokenizer.advance();
 
-  console.log(tokenizer._currentToken());
-  console.log(tokenizer.tokenType());
+  switch (tokenizer.tokenType()) {
+    case "IDENTIFIER":
+      console.log(tokenizer.identifier());
+      break;
+    case "INT_CONST":
+      console.log(tokenizer.intVal());
+      break;
+    case "KEYWORD":
+      console.log(tokenizer.keyWord());
+      break;
+    case "STRING_CONST":
+      console.log(tokenizer.stringVal());
+      break;
+    case "SYMBOL":
+      console.log(tokenizer.symbol());
+      break;
+  }
 }
