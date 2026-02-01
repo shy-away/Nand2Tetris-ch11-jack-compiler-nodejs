@@ -11,6 +11,14 @@ const path = require("node:path");
  * Tokenizes Jack files. Ignores whitespace and supports single line, multi-line, and API comments.
  */
 class JackTokenizer {
+  static regexStripComments = /(\/\/.*\n)|(\/\*[\n\w\W]*?(?:\*\/))/g;
+  static regexAllTokens = /(\"[\w\W\s]*?\")|(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)|(\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~)|\d+|([a-zA-Z_]+\w*)/g
+  static regexKeyword = /class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return/;
+  static regexSymbol = /\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~/;
+  static regexIntConst = /\d/;
+  static regexStringConst = /\"[\w\W\s]*?\"/;
+  static regexIdentifier = /[a-zA-Z_]+\w*/;
+
   /**
    * Create a new JackTokenizer.
    * @param {string} jackFile The name of the file to be read and tokenized.
@@ -24,13 +32,9 @@ class JackTokenizer {
       throw err;
     }
 
-    // strip comments
-    let fileNoComments = file.replace(/(\/\/.*\n)|(\/\*[\n\w\W]*?(?:\*\/))/g, " ");
+    let fileNoComments = file.replace(JackTokenizer.regexStripComments, " ");
 
-    // break into valid tokens
-    let tokenizingRegex = /(\"[\w\W\s]*?\")|(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)|(\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~)|\d+|([a-zA-Z_]+\w*)/g
-
-    this._tokens = fileNoComments.match(tokenizingRegex);
+    this._tokens = fileNoComments.match(JackTokenizer.regexAllTokens);
 
     this.currentTokenIndex = -1;
   }
@@ -56,6 +60,28 @@ class JackTokenizer {
    */
   _currentToken() {
     return this._tokens[this.currentTokenIndex];
+  }
+
+  /**
+   * What type of token is the tokenizer currently on?
+   * @returns A string describing the token type. Possible values: `"KEYWORD"`, `"SYMBOL"`, `"IDENTIFIER"`, `"INT_CONST"`, `"STRING_CONST"`
+   */
+  tokenType() {
+    const currentToken = this._currentToken();
+
+    if (JackTokenizer.regexKeyword.test(currentToken)) {
+      return "KEYWORD";
+    } else if (JackTokenizer.regexSymbol.test(currentToken)) {
+      return "SYMBOL";
+    } else if (JackTokenizer.regexIdentifier.test(currentToken)) {
+      return "IDENTIFIER";
+    } else if (JackTokenizer.regexIntConst.test(currentToken)) {
+      return "INT_CONST";
+    } else if (JackTokenizer.regexStringConst.test(currentToken)) {
+      return "STRING_CONST";
+    } else {
+      throw new Error("Unknown token type");
+    }
   }
 }
 
@@ -96,9 +122,9 @@ const tokenizer = new JackTokenizer(jackFiles[0]);
 
 console.log(tokenizer._tokens);
 
-console.log(tokenizer.hasMoreTokens());
+while (tokenizer.hasMoreTokens()) {
+  tokenizer.advance();
 
-tokenizer.advance();
-
-console.log(tokenizer._currentToken());
-console.log(tokenizer.hasMoreTokens());
+  console.log(tokenizer._currentToken());
+  console.log(tokenizer.tokenType());
+}
