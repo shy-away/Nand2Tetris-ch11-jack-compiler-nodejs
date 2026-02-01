@@ -1,0 +1,33 @@
+class TestAllTokens {
+  field int a;
+  field boolean b;
+  static String s;
+
+  constructor void new(char x, char c) {
+    let a = 32767;
+    let a = a + a - a * a / a & a | a;
+
+    let b = null;
+    let b = true;
+    let b = false;
+    let b = ~b;
+    let b = TestAllTokens.getBool();
+
+    do writeMsg();
+
+    let b = a < c;
+    let b = a > c;
+    return this;
+  }
+
+  function boolean getBool() {
+    return false;
+  }
+
+  method void writeMsg() {
+    let s = "Hello testing environment";
+
+    do Output.printString(s);
+    return;
+  }
+}
