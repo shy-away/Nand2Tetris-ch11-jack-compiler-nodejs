@@ -345,7 +345,30 @@ class CompilationEngine {
   /**
    * Compiles a (possibly empty) parameter list. Does not handle the enclosing parentheses tokens `(` and `)`.
    */
-  compileParameterList() {}
+  compileParameterList() {
+    const intCharOrBool = ["INT", "CHAR", "BOOLEAN"];
+
+    if (
+      (this.tokenizer.tokenType() === "KEYWORD" &&
+        intCharOrBool.includes(this.tokenizer.keyWord())) ||
+      this.tokenizer.tokenType() === "IDENTIFIER"
+    ) {
+      this._processType();
+
+      this.process("IDENTIFIER");
+
+      while (
+        this.tokenizer.tokenType() === "SYMBOL" &&
+        this.tokenizer.symbol() === ","
+      ) {
+        this.process("SYMBOL", ",");
+
+        this._processType();
+
+        this.process("IDENTIFIER");
+      }
+    }
+  }
 
   /**
    * Compiles a subroutine's body.
