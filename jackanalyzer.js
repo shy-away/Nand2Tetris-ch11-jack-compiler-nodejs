@@ -145,6 +145,78 @@ class CompilationEngine {
   constructor(input, output) {
     this.tokenizer = new JackTokenizer(input);
     this.writer = createWriteStream(output);
+    this.indents = [];
+  }
+
+
+
+  /**
+   * Process the current token, given an expected token type and optional value type(s) for keywords and symbols. Advances the tokenizer.
+   * @param {string} expectedType The token type expected
+   * @param {string | Array<string>} expectedVals The value type(s) expected (defaults to `null`)
+   */
+  process(expectedType, expectedVals = null) {
+    if (typeof expectedVals === "string") {
+      expectedVals = [expectedVals];
+    }
+
+    const tokenType = this.tokenizer.tokenType();
+
+    if (tokenType !== expectedType) {
+      throw new Error(
+        `Expected type '${expectedType}' but found '${tokenType}'`,
+      );
+    }
+
+    let val;
+
+    switch (tokenType) {
+      case "KEYWORD":
+        val = this.tokenizer.keyWord();
+
+        if (!expectedVals.includes(val)) {
+          throw new Error(
+            `Expected keyword in ${expectedVals} but found '${val}'`,
+          );
+        }
+
+        this.writer.write(`<keyword> ${val.toLocaleLowerCase()} </keyword>`);
+        break;
+
+      case "IDENTIFIER":
+        this.writer.write(
+          `<identifier> ${this.tokenizer.identifier().toLocaleLowerCase()} </identifier>`,
+        );
+        break;
+
+      case "INT_CONST":
+        this.writer.write(
+          `<integerConstant> ${this.tokenizer.intVal()} </integerConstant>`,
+        );
+        break;
+
+      case "STRING_CONST":
+        this.writer.write(
+          `<stringConstant> ${this.tokenizer.stringVal()} <stringConstant>`,
+        );
+        break;
+
+      case "SYMBOL":
+        val = this.tokenizer.symbol();
+
+        if (!expectedVals.includes(val)) {
+          throw new Error(
+            `Expected symbol in ${expectedVals} but found '${val}'`,
+          );
+        }
+
+        this.writer.write(`<symbol> ${val} </symbol>`);
+        break;
+    }
+
+    this.writer.write("\n");
+
+    this.tokenizer.advance();
   }
 
   /**
@@ -178,72 +250,58 @@ class CompilationEngine {
   }
 
   /**
-   * Process the current token, given an expected token type and optional value type for keywords and symbols. Advances the tokenizer.
-   * @param {string} expectedType The token type expected
-   * @param {string} expectedVal The value type expected (defaults to `null`)
+   * Compiles a static variable declaration, or a field declaration.
    */
-  process(expectedType, expectedVal = null) {
-    const tokenType = this.tokenizer.tokenType();
+  compileClassVarDec() {
+    // ('static' | 'field')
 
-    if (tokenType !== expectedType) {
+    const staticOrField = ["STATIC", "FIELD"];
+
+    if (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      staticOrField.includes(this.tokenizer.keyWord())
+    ) {
+      this.process("KEYWORD", staticOrField);
+    } else {
       throw new Error(
-        `Expected type '${expectedType}' but found '${tokenType}'`,
+        `Expected keyword in ${staticOrField}, but found ${this.tokenizer._currentToken()}`,
       );
     }
 
-    let val;
+    this._processType();
 
-    switch (tokenType) {
-      case "KEYWORD":
-        val = this.tokenizer.keyWord();
+    this.process("IDENTIFIER");
 
-        if (val !== expectedVal) {
-          throw new Error(
-            `Expected keyword '${expectedVal}' but found '${val}`,
-          );
-        }
-
-        this.writer.write(`<keyword> ${val.toLocaleLowerCase()} </keyword>`);
-        break;
-
-      case "IDENTIFIER":
-        this.writer.write(
-          `<identifier> ${this.tokenizer.identifier().toLocaleLowerCase()} </identifier>`,
-        );
-        break;
-
-      case "INT_CONST":
-        this.writer.write(
-          `<integerConstant> ${this.tokenizer.intVal()} </integerConstant>`,
-        );
-        break;
-
-      case "STRING_CONST":
-        this.writer.write(
-          `<stringConstant> ${this.tokenizer.stringVal()} <stringConstant>`,
-        );
-        break;
-
-      case "SYMBOL":
-        val = this.tokenizer.symbol();
-
-        if (val !== expectedVal) {
-          throw new Error(`Expected symbol '${expectedVal}' but found '${val}`);
-        }
-
-        this.writer.write(`<symbol> ${val} </symbol>`);
-        break;
+    while (
+      this.tokenizer.tokenType() === "SYMBOL" &&
+      this.tokenizer.symbol() === ","
+    ) {
+      this.process("SYMBOL", ",");
+      this.process("IDENTIFIER");
     }
 
-    this.writer.write("\n");
-
-    this.tokenizer.advance();
+    this.process("SYMBOL", ";");
   }
 
   /**
-   * Compiles a static variable declaration, or a field declaration.
+   * Helper method for processing/compiling types. (Types aren't non-termials, so they don't get their own `compile` method.)
    */
-  compileClassVarDec() {}
+  _processType() {
+    const intCharOrBool = ["INT", "CHAR", "BOOLEAN"];
+
+    if (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      intCharOrBool.includes(this.tokenizer.keyWord())
+    ) {
+      this.process("KEYWORD", intCharOrBool);
+    } else if (this.tokenizer.tokenType() === "IDENTIFIER") {
+      this.process("IDENTIFIER");
+    } else {
+      throw new Error(
+        `Expected keyword in ${intCharOrBool} or identifier, but found ${this.tokenizer._currentToken()}`,
+      );
+    }
+  }
 
   /**
    * Compiles a complete method, function, or constructor.
