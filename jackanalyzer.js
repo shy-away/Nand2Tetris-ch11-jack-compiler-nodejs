@@ -306,7 +306,41 @@ class CompilationEngine {
   /**
    * Compiles a complete method, function, or constructor.
    */
-  compileSubroutine() {}
+  compileSubroutine() {
+    // ('constructor' | 'function' | 'method')
+
+    const subroutineKeywords = ["CONSTRUCTOR", "FUNCTION", "METHOD"];
+
+    if (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      subroutineKeywords.includes(this.tokenizer.keyWord())
+    ) {
+      this.process("KEYWORD", subroutineKeywords);
+    } else {
+      throw new Error(
+        `Expected keyword in ${subroutineKeywords}, but found ${this.tokenizer._currentToken()}`,
+      );
+    }
+
+    if (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      this.tokenizer.keyWord() === "VOID"
+    ) {
+      this.process("KEYWORD", "VOID");
+    } else {
+      this._processType();
+    }
+
+    this.process("IDENTIFIER");
+
+    this.process("SYMBOL", "(");
+
+    this.compileParameterList();
+
+    this.process("SYMBOL", ")");
+
+    this.compileSubroutineBody();
+  }
 
   /**
    * Compiles a (possibly empty) parameter list. Does not handle the enclosing parentheses tokens `(` and `)`.
