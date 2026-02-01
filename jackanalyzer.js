@@ -373,7 +373,20 @@ class CompilationEngine {
   /**
    * Compiles a subroutine's body.
    */
-  compileSubroutineBody() {}
+  compileSubroutineBody() {
+    this.process("SYMBOL", "{");
+
+    while (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      this.tokenizer.keyWord() === "VAR"
+    ) {
+      this.compileVarDec();
+    }
+
+    this.compileStatements();
+
+    this.process("SYMBOL", "}");
+  }
 
   /**
    * Compiles a `var` declaration.
