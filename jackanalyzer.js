@@ -38,7 +38,7 @@ class JackTokenizer {
 
     this._tokens = fileNoComments.match(JackTokenizer.regexAllTokens);
 
-    this.currentTokenIndex = -1;
+    this.currentTokenIndex = 0;
   }
 
   /**
@@ -152,6 +152,92 @@ class CompilationEngine {
    */
   compileClass() {
     console.log(this.tokenizer._tokens);
+
+    this.process("KEYWORD", "CLASS");
+    this.process("IDENTIFIER"); // TODO: check that the name of the class is the same as the name of the file?
+    this.process("SYMBOL", "{");
+
+    while (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      (this.tokenizer.keyWord() === "FIELD" ||
+        this.tokenizer.keyWord() === "STATIC")
+    ) {
+      this.compileClassVarDec();
+    }
+
+    while (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      (this.tokenizer.keyWord() === "CONSTRUCTOR" ||
+        this.tokenizer.keyWord() === "FUNCTION" ||
+        this.tokenizer.keyWord() === "METHOD")
+    ) {
+      this.compileSubroutine();
+    }
+
+    this.process("SYMBOL", "}");
+  }
+
+  /**
+   * Process the current token, given an expected token type and optional value type for keywords and symbols. Advances the tokenizer.
+   * @param {string} expectedType The token type expected
+   * @param {string} expectedVal The value type expected (defaults to `null`)
+   */
+  process(expectedType, expectedVal = null) {
+    const tokenType = this.tokenizer.tokenType();
+
+    if (tokenType !== expectedType) {
+      throw new Error(
+        `Expected type '${expectedType}' but found '${tokenType}'`,
+      );
+    }
+
+    let val;
+
+    switch (tokenType) {
+      case "KEYWORD":
+        val = this.tokenizer.keyWord();
+
+        if (val !== expectedVal) {
+          throw new Error(
+            `Expected keyword '${expectedVal}' but found '${val}`,
+          );
+        }
+
+        this.writer.write(`<keyword> ${val.toLocaleLowerCase()} </keyword>`);
+        break;
+
+      case "IDENTIFIER":
+        this.writer.write(
+          `<identifier> ${this.tokenizer.identifier().toLocaleLowerCase()} </identifier>`,
+        );
+        break;
+
+      case "INT_CONST":
+        this.writer.write(
+          `<integerConstant> ${this.tokenizer.intVal()} </integerConstant>`,
+        );
+        break;
+
+      case "STRING_CONST":
+        this.writer.write(
+          `<stringConstant> ${this.tokenizer.stringVal()} <stringConstant>`,
+        );
+        break;
+
+      case "SYMBOL":
+        val = this.tokenizer.symbol();
+
+        if (val !== expectedVal) {
+          throw new Error(`Expected symbol '${expectedVal}' but found '${val}`);
+        }
+
+        this.writer.write(`<symbol> ${val} </symbol>`);
+        break;
+    }
+
+    this.writer.write("\n");
+
+    this.tokenizer.advance();
   }
 
   /**
@@ -261,8 +347,11 @@ if (isDir) {
 }
 
 for (const jackFile of jackFiles) {
-  let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: in chapter 11, make output .vm
-  outputFile = path.join(isDir ? inputPath : path.dirname(inputPath), outputFile);
+  let outputFile = path.basename(jackFile, ".jack") + "T.xml"; // TODO: in chapter 11, make output .vm
+  outputFile = path.join(
+    isDir ? inputPath : path.dirname(inputPath),
+    outputFile,
+  );
 
   const engine = new CompilationEngine(jackFile, outputFile);
 
