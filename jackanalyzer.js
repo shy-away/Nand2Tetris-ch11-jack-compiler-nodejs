@@ -12,8 +12,10 @@ const path = require("node:path");
  */
 class JackTokenizer {
   static regexStripComments = /(\/\/.*\n)|(\/\*[\n\w\W]*?(?:\*\/))/g;
-  static regexAllTokens = /(\"[\w\W\s]*?\")|(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)|(\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~)|\d+|([a-zA-Z_]+\w*)/g
-  static regexKeyword = /class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return/;
+  static regexAllTokens =
+    /(\"[\w\W\s]*?\")|(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)|(\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~)|\d+|([a-zA-Z_]+\w*)/g;
+  static regexKeyword =
+    /class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return/;
   static regexSymbol = /\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~/;
   static regexIntConst = /\d/;
   static regexStringConst = /\"[\w\W\s]*?\"/;
@@ -115,7 +117,7 @@ class JackTokenizer {
   intVal() {
     const intToken = parseInt(this._currentToken());
 
-    if ((intToken > 32767) || (intToken < 0)) {
+    if (intToken > 32767 || intToken < 0) {
       throw new Error("Integer outside of range 0..32767");
     }
 
@@ -131,8 +133,94 @@ class JackTokenizer {
   }
 }
 
+/**
+ * Compile tokenized input.
+ */
 class CompilationEngine {
+  /**
+   * Creates a new compilation engine with the given input and output.
+   * @param {string} input The name of the file to be compiled
+   * @param {string} output The name of the output file
+   */
+  constructor(input, output) {}
 
+  /**
+   * Compiles a complete class.
+   */
+  compileClass() {}
+
+  /**
+   * Compiles a static variable declaration, or a field declaration.
+   */
+  compileClassVarDec() {}
+
+  /**
+   * Compiles a complete method, function, or constructor.
+   */
+  compileSubroutine() {}
+
+  /**
+   * Compiles a (possibly empty) parameter list. Does not handle the enclosing parentheses tokens `(` and `)`.
+   */
+  compileParameterList() {}
+
+  /**
+   * Compiles a subroutine's body.
+   */
+  compileSubroutineBody() {}
+
+  /**
+   * Compiles a `var` declaration.
+   */
+  compileVarDec() {}
+
+  /**
+   * Compiles a sequence of statements. Does not handle the enclosing curly brace tokens `{` and `}`.
+   */
+  compileStatements() {}
+
+  /**
+   * Compiles a `let` statement.
+   */
+  compileLet() {}
+
+  /**
+   * Compiles an `if` statement, possibly with a trailing `else` clause.
+   */
+  compileIf() {}
+
+  /**
+   * Compiles a `while` statement.
+   */
+  compileWhile() {}
+
+  /**
+   * Compiles a `do` statement.
+   */
+  compileDo() {}
+
+  /**
+   * Compiles a `return` statement.
+   */
+  compileReturn() {}
+
+  /**
+   * Compiles an expression.
+   */
+  compileExpression() {}
+
+  /**
+   * Compiles a term.
+   */
+  compileTerm() {}
+
+  /**
+   * Compiles a (possibly empty) comma-separated list of expressions.
+   * @returns An integer representing the number of expressions in the list.
+   */
+  compileExpressionList() {
+    return 0;
+  }
 }
 
 const inputPath = process.argv[2];
