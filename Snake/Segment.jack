@@ -1,0 +1,67 @@
+class Segment {
+  // x and y coords in a virtual 64x32 grid, programmatically mapped onto the actual 512x256 grid
+  field int x, y;
+
+  constructor Segment new(int inX, int inY) {
+    let x = inX;
+    let y = inY;
+    return this;
+  }
+
+  method int getX() {
+    return x;
+  }
+
+  method void setX(int newX) {
+    let x = newX;
+    return;
+  }
+
+  method int getY() {
+    return y;
+  }
+
+  method void setY(int newY) {
+    let y = newY;
+    return;
+  }
+
+  method void draw() {
+    do Screen.setColor(true);
+    do Screen.drawRectangle(
+      x * 8,
+      y * 8,
+      (x * 8) + 7,
+      (y * 8) + 7
+    );
+    return;
+  }
+
+  method void erase() {
+    do Screen.setColor(false);
+    do Screen.drawRectangle(
+      x * 8,
+      y * 8,
+      (x * 8) + 7,
+      (y * 8) + 7
+    );
+    return;
+  }
+
+  method boolean compare(int compX, int compY) {
+    var boolean areSame;
+
+    let areSame = false;
+    
+    if ((x = compX) & (y = compY)) {
+      let areSame = true;
+    }
+
+    return areSame;
+  }
+
+  method void dispose() {
+    do Memory.deAlloc(this);
+    return;
+  }
+}

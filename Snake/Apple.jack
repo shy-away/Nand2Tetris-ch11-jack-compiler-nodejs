@@ -1,0 +1,72 @@
+class Apple {
+  // x and y coords in a virtual 64x32 grid, programmatically mapped onto the actual 512x256 grid
+  field int x, y;
+
+  constructor Apple new() {
+    let x = 0;
+    let y = 0;
+    return this;
+  }
+
+  method int getX() {
+    return x;
+  }
+
+  method int getY() {
+    return y;
+  }
+
+  method void setLocation(int newX, int newY) {
+    let x = newX;
+    let y = newY;
+    return;
+  }
+
+  method void draw() {
+    do Screen.setColor(true);
+    do Screen.drawRectangle(
+      (x * 8) + 1,
+      (y * 8) + 1,
+      (x * 8) + 6,
+      (y * 8) + 6
+    );
+
+    do Screen.setColor(false);
+    do Screen.drawRectangle(
+      (x * 8) + 2,
+      (y * 8) + 2,
+      (x * 8) + 5,
+      (y * 8) + 5
+    );
+
+    return;
+  }
+
+  method void erase() {
+    do Screen.setColor(false);
+    do Screen.drawRectangle(
+      x * 8,
+      y * 8,
+      (x * 8) + 7,
+      (y * 8) + 7
+    );
+    return;
+  }
+
+  method boolean compare(int compX, int compY) {
+    var boolean areSame;
+
+    let areSame = false;
+    
+    if ((x = compX) & (y = compY)) {
+      let areSame = true;
+    }
+
+    return areSame;
+  }
+
+  method void dispose() {
+    do Memory.deAlloc(this);
+    return;
+  }
+}

@@ -1,0 +1,187 @@
+class Snake {
+  field Array body;
+  /*
+  body[0] will be the head.
+  */
+
+  field int direction, length;
+  /*
+  Direction table:
+  1: Up
+  2: Right
+  3: Down
+  4: Left
+  */
+
+  constructor Snake new() {
+    var Segment tempSeg;
+
+    let direction = 2; // right
+    let length = 2;
+    let body = Array.new(2);
+    let body[0] = Segment.new(1, 0);
+    let body[1] = Segment.new(0, 0);
+
+    let tempSeg = body[0];
+    do tempSeg.draw();
+    let tempSeg = body[1];
+    do tempSeg.draw();
+    
+    return this;
+  }
+
+  method int getLength() {
+    return length;
+  }
+
+  method void setDirection(int newDirection) {
+    var int sum;
+
+    let sum = direction + newDirection;
+
+    if (
+      ~(sum = 4) &
+      ~(sum = 6)
+    ) {
+        let direction = newDirection;
+    }
+
+    return;
+  }
+
+  method int getNextX() {
+    var int nextX;
+    var Segment head;
+
+    let head = body[0];
+    let nextX = head.getX();
+
+    if (direction = 2) { let nextX = nextX + 1; }
+    if (direction = 4) { let nextX = nextX - 1; }
+
+    return nextX;
+  }
+
+  method int getNextY() {
+    var int nextY;
+    var Segment head;
+
+    let head = body[0];
+    let nextY = head.getY();
+
+    if (direction = 1) { let nextY = nextY - 1; }
+    if (direction = 3) { let nextY = nextY + 1; }
+
+    return nextY;
+  }
+
+  method boolean move() {
+    var int i;                  // index
+    var Segment head, tempSeg;  // head pointer, temporary Segment pointer for various use
+    var int nextX, nextY;       // store coords of next move
+    
+    let head = body[0];
+
+    // check next move legality, and early return false if illegal
+
+    let nextX = getNextX();
+    let nextY = getNextY();
+
+    if (
+      (nextX < 0) |
+      (nextX > 63) |
+      (nextY < 0) |
+      (nextY > 31)
+    ) {
+      return false;
+    }
+
+    let i = 1;
+    while (i < length) {
+      let tempSeg = body[i];
+
+      if (tempSeg.compare(nextX, nextY)) {
+        return false;
+      }
+
+      let i = i + 1;
+    }
+
+    // shift segments down the array
+
+    let i = length - 1;
+
+    let tempSeg = body[i];
+    do tempSeg.erase();
+    do tempSeg.dispose();
+
+    while (i > 0) {
+      let body[i] = body[i - 1];
+      let i = i - 1;
+    }
+    
+    // create and draw new head
+
+    let body[0] = Segment.new(nextX, nextY);
+
+    let head = body[0];
+
+    do head.draw();
+
+    return true; // since move was successful
+  }
+
+  method void grow() {
+    // ### NOTE: grow() assumes the next move is always legal! ###
+
+    var Segment head;
+    var Array newBody;
+    var int i;
+
+    // create new array of new length
+
+    let newBody = Array.new(length + 1);
+
+    // transfer segments to new array
+
+    let i = 0;
+    while (i < length) {
+      let newBody[i + 1] = body[i];
+      let i = i + 1;
+    }
+
+    // create new head at next coords
+
+    let newBody[0] = Segment.new(getNextX(), getNextY());
+
+    // wrap up -- set new length, set body to new array, draw new head
+
+    let length = length + 1;
+
+    do body.dispose();
+    let body = newBody;
+
+    let head = body[0];
+    do head.draw();
+
+    return;
+  }
+
+   method void dispose() {
+    var int i, length;
+    var Segment tempSeg;
+
+    let i = 0;
+    while (i < getLength()) {
+      let tempSeg = body[i];
+      do tempSeg.dispose();
+      let i = i + 1;
+    }
+
+    do body.dispose();
+
+    do Memory.deAlloc(this);
+
+    return;
+  }
+}

@@ -1,0 +1,312 @@
+class Main {
+  function void main() {
+    var SnakeGame sg;
+    var int kbd;
+    var int seed;
+
+    do Output.printString("Press any key to begin...");
+
+    let seed = 0;
+    while (kbd = 0) {
+      let kbd = Keyboard.keyPressed();
+      let seed = seed + 1;
+    }
+    do Screen.clearScreen();
+
+    let seed = Math.min(32748, seed); // seed must be less than modulo value in SnakeGame RNG
+    let sg = SnakeGame.new(seed, 100);
+    do sg.play();
+
+    do sg.dispose();
+
+    return;
+  }
+
+  /*
+  function void testSegment() {
+    var Segment seg;
+
+    let seg = Segment.new(0, 0);
+    do seg.draw(); // verify that it draws
+    do seg.erase();
+
+    do Output.printInt(seg.compare(1, 0)); // false (0)
+
+    do Sys.wait(500); // wait to read output
+
+    do Screen.clearScreen();
+
+    do seg.setX(1);
+    do seg.setY(2);
+    do seg.draw(); // verify new location
+    do seg.erase();
+
+    do Output.printInt(seg.compare(1, 0)); // false (0)
+    do Output.println();
+    do Output.printInt(seg.compare(1, 2)); // true (-1)
+
+    do seg.dispose();
+
+    return;
+  }
+
+  function void testSnakeMove() {
+    var Snake sn;
+    var int waitTime;
+
+    let waitTime = 500;
+
+    let sn = Snake.new();
+    do Sys.wait(waitTime);
+
+    // snake head begins at virtual grid coordinates (1, 0)
+
+    // move right 3x (snake move right by default)
+
+    do sn.move();
+    do Sys.wait(waitTime);
+    
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // attempt to move left (should fail)
+
+    do sn.setDirection(4);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // move down 3x
+
+    do sn.setDirection(3);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // attempt to move up (should fail)
+
+    do sn.setDirection(1);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // move left 2x
+
+    do sn.setDirection(4);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // attempt to move right (should fail)
+
+    do sn.setDirection(2);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // move up 3x
+
+    do sn.setDirection(1);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // attempt to move down (should fail)
+
+    do sn.setDirection(3);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // (continue moving up...)
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    return;
+  }
+
+  function void testSnakeWallCollision() {
+    var Snake sn;
+    var int i;
+    var int waitTime;
+
+    let waitTime = 500;
+    let sn = Snake.new();
+
+    // move away from where output will be shown
+
+    do sn.move();
+    do Sys.wait(waitTime);
+    do sn.move();
+    do Sys.wait(waitTime);
+    do sn.move();
+    do Sys.wait(waitTime);
+    
+    // try to run into top wall (should fail)
+
+    do sn.setDirection(1);
+    do Output.printInt(sn.move()); // 0 (false)
+
+    do Sys.wait(waitTime);
+
+    // ram into right wall
+
+    do sn.setDirection(2);
+
+    let i = 0;
+    while (i < 58) {
+      do sn.move();
+      let i = i + 1;
+    }
+    do Sys.wait(waitTime);
+
+    // against the wall but not yet moving into it
+    do Output.printInt(sn.move()); // -1 (true)
+    do Sys.wait(waitTime);
+
+    // try to ram into the wall
+    do Output.printInt(sn.move()); // 0 (false)
+    do Sys.wait(waitTime);
+
+    // ram into bottom wall
+
+    do sn.setDirection(3);
+
+    let i = 0;
+    while (i < 30) {
+      do sn.move();
+      let i = i + 1;
+    }
+    do Sys.wait(waitTime);
+
+    do Output.printInt(sn.move()); // -1
+    do Sys.wait(waitTime);
+
+    do Output.printInt(sn.move()); // 0
+    do Sys.wait(waitTime);
+
+    // ram into left wall
+
+    do sn.setDirection(4);
+
+    let i = 0;
+    while (i < 62) {
+      do sn.move();
+      let i = i + 1;
+    }
+    do Sys.wait(waitTime);
+
+    do Output.printInt(sn.move()); // -1
+    do Sys.wait(waitTime);
+
+    do Output.printInt(sn.move()); // 0
+    do Sys.wait(waitTime);
+
+    return;
+  }
+
+  function void testSnakeGrow() {
+    var Snake sn;
+    var int waitTime;
+
+    let waitTime = 500;
+    let sn = Snake.new();
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do sn.grow();
+    do Sys.wait(waitTime);
+    do sn.grow();
+    do Sys.wait(waitTime);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // grow immediately after turning
+    do sn.setDirection(3);
+    do sn.grow();
+    do Sys.wait(waitTime);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    // grow immediately after turning, three times
+    do sn.setDirection(4);
+    do sn.grow();
+    do Sys.wait(waitTime);
+
+    do sn.setDirection(3);
+    do sn.grow();
+    do Sys.wait(waitTime);
+
+    do sn.setDirection(2);
+    do sn.grow();
+    do Sys.wait(waitTime);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    return;
+  }
+
+  function void testSnakeSelfCollision() {
+    var Snake sn;
+    var int waitTime;
+    var int i;
+
+    let waitTime = 500;
+    let sn = Snake.new();
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    let i = 0;
+    while (i < 16) {
+      do sn.grow();
+      let i = i + 1;
+    }
+    do Sys.wait(waitTime);
+
+    do sn.setDirection(3);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do sn.setDirection(4);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+    do sn.move();
+    do Sys.wait(waitTime);
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do sn.setDirection(1);
+
+    do sn.move();
+    do Sys.wait(waitTime);
+
+    do Output.printInt(sn.move()); // 0 (false)
+
+    return;
+  }
+  */
+}

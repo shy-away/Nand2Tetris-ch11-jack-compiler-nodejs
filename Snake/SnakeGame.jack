@@ -1,0 +1,155 @@
+class SnakeGame {
+  field Snake sn;
+  field boolean playing;
+  field Apple apple;
+  field Array arrX, arrY;     // arrays to store pre-randomly-generated coordinates for the apple
+  field int appleX, appleY;   // pointers to locations in the pre-generated arrays
+  field int randInt;          // storage for RNG
+  field int frameSpeed;
+
+  constructor SnakeGame new(int seed, int fs) {
+    let sn = Snake.new();
+    let playing = false;
+    let frameSpeed = fs;
+    let randInt = seed;
+    let apple = Apple.new();
+
+    return this;
+  }
+
+  method void play() {
+    var int kbd, i, subframes;
+    var boolean isSecondChance;
+
+    let subframes = 5;
+
+    let playing = true;
+
+    do newApple();
+
+    while (playing) {
+      // if arrow key is pressed, switch movement direction
+
+      let i = 0;
+      while (i < subframes) {
+        if (kbd = 0) {
+          let kbd = Keyboard.keyPressed();
+        }
+
+        do Sys.wait(frameSpeed / subframes);
+        let i = i + 1;
+      }
+
+      if (kbd = 130) { do sn.setDirection(4); }
+      if (kbd = 131) { do sn.setDirection(1); }
+      if (kbd = 132) { do sn.setDirection(2); }
+      if (kbd = 133) { do sn.setDirection(3); }
+
+      let kbd = 0;
+
+      // if the snake is eating an apple, grow the snake and move the apple
+
+      if (apple.compare(sn.getNextX(), sn.getNextY())) {
+        do apple.erase();
+        do sn.grow();
+
+        if (sn.getLength() = 100) { do endGame(); } // win condition: get to size 100
+        
+        do newApple();
+      } else {
+        // if snake is not eating an apple, simply attempt to move
+
+        if (isSecondChance) {
+          if (~(sn.move())) {
+            do endGame();
+          } else {
+            let isSecondChance = false;
+          }
+        } else {
+          if (~(sn.move())) {
+            let isSecondChance = true;
+          }
+        }
+      }
+    }
+
+    return;
+  }
+
+  method void endGame() {
+    var int score;
+
+    let score = sn.getLength();
+
+    do Screen.clearScreen();
+    do Output.moveCursor(0, 0);
+
+    do Sys.wait(1000);
+
+    do Output.printString("Oops!");
+    do Output.println();
+    do Sys.wait(500);
+    do Output.printString("You died.");
+    do Output.println();
+    do Sys.wait(500);
+
+    do Output.println();
+    do Output.printString("Your score: ");
+    do Output.printInt(score);
+    do Output.println();
+
+    if (score < 3) {
+      do Output.printString("Everyone starts somewhere...");
+    }
+    if ((score > 2) & (score < 10)) {
+      do Output.printString("You're trying...");
+    }
+    if ((score > 9) & (score < 20)) {
+      do Output.printString("Getting better.");
+    }
+    if ((score > 19) & (score < 50)) {
+      do Output.printString("Pretty good!");
+    }
+    if ((score > 49) & (score < 100)) {
+      do Output.printString("Incredible!");
+    }
+    if (score = 100) {
+      do Output.printString("You beat the game!!");
+    }
+    
+    let playing = false;
+    return;
+  }
+
+  method void newApple() {
+    var int newX, newY;
+
+    let newX = MathExt.modulo(RNG(), 64);
+    let newY = MathExt.modulo(RNG(), 32);
+
+    do apple.setLocation(newX, newY);
+    do apple.draw();
+
+    return;
+  }
+
+  method int RNG() {
+    // Basic RNG system known as a linear congruential generator. See https://en.wikipedia.org/wiki/Linear_congruential_generator
+
+    let randInt = MathExt.modulo(
+      (randInt * 219) + 100,
+      32749
+    );
+    // numbers chosen based on Table 2 in this paper: https://www.ams.org/journals/mcom/1999-68-225/S0025-5718-99-00996-5/S0025-5718-99-00996-5.pdf
+    // c = 100 is coprime with m = 32749 (2^15 - 19)
+
+    return randInt;
+  }
+
+   method void dispose() {
+    do sn.dispose();
+    do Memory.deAlloc(this);
+
+    return;
+  }
+}

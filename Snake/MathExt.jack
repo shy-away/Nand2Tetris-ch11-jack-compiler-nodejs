@@ -1,0 +1,11 @@
+class MathExt {
+  function int modulo(int a, int b) {
+    var int temp;
+
+    let temp = a / b;
+
+    let temp = Math.abs(a - (b * temp));
+
+    return temp;
+  }
+}
