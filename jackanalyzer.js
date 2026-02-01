@@ -391,7 +391,24 @@ class CompilationEngine {
   /**
    * Compiles a `var` declaration.
    */
-  compileVarDec() {}
+  compileVarDec() {
+    this.process("KEYWORD", "VAR");
+
+    this._processType();
+
+    this.process("IDENTIFIER");
+
+    while (
+        this.tokenizer.tokenType() === "SYMBOL" &&
+        this.tokenizer.symbol() === ","
+      ) {
+        this.process("SYMBOL", ",");
+
+        this.process("IDENTIFIER");
+      }
+
+    this.process("SYMBOL", ";");
+  }
 
   /**
    * Compiles a sequence of statements. Does not handle the enclosing curly brace tokens `{` and `}`.
