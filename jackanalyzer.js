@@ -31,6 +31,16 @@ class JackTokenizer {
     let tokenizingRegex = /(\"[\w\W\s]*?\")|(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)|(\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~)|\d+|([a-zA-Z_]+\w*)/g
 
     this._tokens = fileNoComments.match(tokenizingRegex);
+
+    this.currentTokenIndex = -1;
+  }
+
+  /**
+   * Does the tokenizer have more tokens it can advance to?
+   * @returns Boolean indicating whether there are more tokens.
+   */
+  hasMoreTokens() {
+    return this._tokens[this.currentTokenIndex + 1] !== undefined;
   }
 }
 
