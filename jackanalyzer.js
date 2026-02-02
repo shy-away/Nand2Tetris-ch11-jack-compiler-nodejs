@@ -520,7 +520,13 @@ class CompilationEngine {
   /**
    * Compiles a `do` statement.
    */
-  compileDo() {}
+  compileDo() {
+    this.process("KEYWORD", "DO");
+
+    this.compileTerm(); // same as compiling a subroutine call
+
+    this.process("SYMBOL", ";");
+  }
 
   /**
    * Compiles a `return` statement.
