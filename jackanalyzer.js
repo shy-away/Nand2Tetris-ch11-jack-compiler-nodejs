@@ -717,7 +717,11 @@ for (const jackFile of jackFiles) {
 
   const engine = new CompilationEngine(jackFile, outputFile);
 
+  engine.writer.write("<tokens>\n");
+
   engine.compileClass();
+
+  engine.writer.write("</tokens>\n");
 
   engine.close();
 }
