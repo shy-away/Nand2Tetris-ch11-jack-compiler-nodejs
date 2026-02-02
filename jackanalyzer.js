@@ -151,7 +151,19 @@ class CompilationEngine {
     this.indents = [];
   }
 
+  writeWithIndents(str) {
+    this.writer.write(this.indents.join("") + str + "\n");
+  }
 
+  writeOpen(tagName) {
+    this.writeWithIndents(`<${tagName}>`);
+    this.indents.push("  ");
+  }
+
+  writeClose(tagName) {
+    this.indents.pop();
+    this.writeWithIndents(`</${tagName}>`);
+  }
 
   /**
    * Process the current token, given an expected token type and optional value type(s) for keywords and symbols. Advances the tokenizer.
@@ -183,23 +195,23 @@ class CompilationEngine {
           );
         }
 
-        this.writer.write(`<keyword> ${val.toLocaleLowerCase()} </keyword>`);
+        this.writeWithIndents(`<keyword> ${val.toLocaleLowerCase()} </keyword>`);
         break;
 
       case "IDENTIFIER":
-        this.writer.write(
+        this.writeWithIndents(
           `<identifier> ${this.tokenizer.identifier()} </identifier>`,
         );
         break;
 
       case "INT_CONST":
-        this.writer.write(
+        this.writeWithIndents(
           `<integerConstant> ${this.tokenizer.intVal()} </integerConstant>`,
         );
         break;
 
       case "STRING_CONST":
-        this.writer.write(
+        this.writeWithIndents(
           `<stringConstant> ${this.tokenizer.stringVal()} <stringConstant>`,
         );
         break;
@@ -213,11 +225,9 @@ class CompilationEngine {
           );
         }
 
-        this.writer.write(`<symbol> ${val} </symbol>`);
+        this.writeWithIndents(`<symbol> ${val} </symbol>`);
         break;
     }
-
-    this.writer.write("\n");
 
     this.tokenizer.advance();
   }
@@ -226,6 +236,8 @@ class CompilationEngine {
    * Compiles a complete class.
    */
   compileClass() {
+    this.writeOpen("class");
+
     this.process("KEYWORD", "CLASS");
     this.process("IDENTIFIER"); // TODO: check that the name of the class is the same as the name of the file?
     this.process("SYMBOL", "{");
@@ -248,12 +260,16 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", "}");
+
+    this.writeClose("class");
   }
 
   /**
    * Compiles a static variable declaration, or a field declaration.
    */
   compileClassVarDec() {
+    this.writeOpen("classVarDec");
+
     // ('static' | 'field')
 
     const staticOrField = ["STATIC", "FIELD"];
@@ -282,6 +298,8 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", ";");
+
+    this.writeClose("classVarDec");
   }
 
   /**
@@ -308,6 +326,8 @@ class CompilationEngine {
    * Compiles a complete method, function, or constructor.
    */
   compileSubroutine() {
+    this.writeOpen("subroutineDec");
+
     // ('constructor' | 'function' | 'method')
 
     const subroutineKeywords = ["CONSTRUCTOR", "FUNCTION", "METHOD"];
@@ -341,12 +361,16 @@ class CompilationEngine {
     this.process("SYMBOL", ")");
 
     this.compileSubroutineBody();
+
+    this.writeClose("subroutineDec");
   }
 
   /**
    * Compiles a (possibly empty) parameter list. Does not handle the enclosing parentheses tokens `(` and `)`.
    */
   compileParameterList() {
+    this.writeOpen("parameterList");
+
     const intCharOrBool = ["INT", "CHAR", "BOOLEAN"];
 
     if (
@@ -369,12 +393,16 @@ class CompilationEngine {
         this.process("IDENTIFIER");
       }
     }
+
+    this.writeClose("parameterList");
   }
 
   /**
    * Compiles a subroutine's body.
    */
   compileSubroutineBody() {
+    this.writeOpen("subroutineBody");
+
     this.process("SYMBOL", "{");
 
     while (
@@ -387,12 +415,16 @@ class CompilationEngine {
     this.compileStatements();
 
     this.process("SYMBOL", "}");
+
+    this.writeClose("subroutineBody");
   }
 
   /**
    * Compiles a `var` declaration.
    */
   compileVarDec() {
+    this.writeOpen("varDec");
+
     this.process("KEYWORD", "VAR");
 
     this._processType();
@@ -409,12 +441,16 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", ";");
+
+    this.writeClose("varDec");
   }
 
   /**
    * Compiles a sequence of statements. Does not handle the enclosing curly brace tokens `{` and `}`.
    */
   compileStatements() {
+    this.writeOpen("statements");
+
     const statementKeywords = ["LET", "IF", "WHILE", "DO", "RETURN"];
 
     while (
@@ -441,12 +477,16 @@ class CompilationEngine {
           break;
       }
     }
+
+    this.writeClose("statements");
   }
 
   /**
    * Compiles a `let` statement.
    */
   compileLet() {
+    this.writeOpen("letStatement");
+
     this.process("KEYWORD", "LET");
 
     this.process("IDENTIFIER");
@@ -467,12 +507,16 @@ class CompilationEngine {
     this.compileExpression();
 
     this.process("SYMBOL", ";");
+    
+    this.writeClose("letStatement");
   }
 
   /**
    * Compiles an `if` statement, possibly with a trailing `else` clause.
    */
   compileIf() {
+    this.writeOpen("ifStatement");
+
     this.process("KEYWORD", "IF");
 
     this.process("SYMBOL", "(");
@@ -499,12 +543,16 @@ class CompilationEngine {
 
       this.process("SYMBOL", "}");
     }
+
+    this.writeClose("ifStatement");
   }
 
   /**
    * Compiles a `while` statement.
    */
   compileWhile() {
+    this.writeOpen("whileStatement");
+
     this.process("KEYWORD", "WHILE");
 
     this.process("SYMBOL", "(");
@@ -518,23 +566,31 @@ class CompilationEngine {
     this.compileStatements();
 
     this.process("SYMBOL", "}");
+
+    this.writeClose("whileStatement");
   }
 
   /**
    * Compiles a `do` statement.
    */
   compileDo() {
+    this.writeOpen("doStatement");
+
     this.process("KEYWORD", "DO");
 
     this.compileTerm(); // same as compiling a subroutine call
 
     this.process("SYMBOL", ";");
+
+    this.writeClose("doStatement");
   }
 
   /**
    * Compiles a `return` statement.
    */
   compileReturn() {
+    this.writeOpen("returnStatement");
+
     this.process("KEYWORD", "RETURN");
 
     if (
@@ -547,12 +603,16 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", ";");
+
+    this.writeClose("returnStatement");
   }
 
   /**
    * Compiles an expression.
    */
   compileExpression() {
+    this.writeOpen("expression");
+
     const ops = ["+", "-", "*", "/", "&", "|", "<", ">", "="];
 
     this.compileTerm();
@@ -565,12 +625,16 @@ class CompilationEngine {
 
       this.compileTerm();
     }
+    
+    this.writeClose("expression");
   }
 
   /**
    * Compiles a term.
    */
   compileTerm() {
+    this.writeOpen("term");
+
     const tokenType = this.tokenizer.tokenType();
 
     if (tokenType === "INT_CONST") {
@@ -636,6 +700,8 @@ class CompilationEngine {
         }
       }
     }
+
+    this.writeClose("term");
   }
 
   /**
@@ -643,6 +709,8 @@ class CompilationEngine {
    * @returns An integer representing the number of expressions in the list.
    */
   compileExpressionList() {
+    this.writeOpen("expressionList");
+
     let count = 0;
 
     const tokenType = this.tokenizer.tokenType();
@@ -672,6 +740,8 @@ class CompilationEngine {
         count++;
       }
     }
+
+    this.writeClose("expressionList");
 
     return count;
   }
@@ -710,7 +780,7 @@ if (isDir) {
 }
 
 for (const jackFile of jackFiles) {
-  let outputFile = path.basename(jackFile, ".jack") + "T.xml"; // TODO: in chapter 11, make output .vm
+  let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: in chapter 11, make output .vm
   outputFile = path.join(
     isDir ? inputPath : path.dirname(inputPath),
     outputFile,
@@ -718,11 +788,7 @@ for (const jackFile of jackFiles) {
 
   const engine = new CompilationEngine(jackFile, outputFile);
 
-  engine.writer.write("<tokens>\n");
-
   engine.compileClass();
-
-  engine.writer.write("</tokens>\n");
 
   engine.close();
 }
