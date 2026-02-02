@@ -553,8 +553,18 @@ class CompilationEngine {
    * Compiles an expression.
    */
   compileExpression() {
-    this.writer.write("EXPRESSION");
-    this.tokenizer.advance();
+    const ops = ["+", "-", "*", "/", "&", "|", "<", ">", "="];
+
+    this.compileTerm();
+
+    while (
+      this.tokenizer.tokenType() === "SYMBOL" &&
+      ops.includes(this.tokenizer.symbol())
+    ) {
+      this.process("SYMBOL", ops);
+
+      this.compileTerm();
+    }
   }
 
   /**
