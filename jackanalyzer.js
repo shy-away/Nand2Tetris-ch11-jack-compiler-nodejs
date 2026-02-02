@@ -57,6 +57,22 @@ class JackTokenizer {
   }
 
   /**
+   * Lookahead n places.
+   * @param {number} n The number of elements to lookahead
+   * @returns An array [tokenType, tokenValue]
+   */
+  lookahead(n) {
+    this.currentTokenIndex += n;
+
+    const tokenType = this.tokenType();
+    const tokenValue = this._currentToken();
+
+    this.currentTokenIndex -= n;
+
+    return [tokenType, tokenValue];
+  }
+
+  /**
    * Private helper method to get the current token.
    * @returns string of the current token (as parsed by the constructor).
    */
@@ -207,7 +223,9 @@ class CompilationEngine {
           );
         }
 
-        this.writeWithIndents(`<keyword> ${val.toLocaleLowerCase()} </keyword>`);
+        this.writeWithIndents(
+          `<keyword> ${val.toLocaleLowerCase()} </keyword>`,
+        );
         break;
 
       case "IDENTIFIER":
@@ -519,7 +537,7 @@ class CompilationEngine {
     this.compileExpression();
 
     this.process("SYMBOL", ";");
-    
+
     this.writeClose("letStatement");
   }
 
@@ -590,7 +608,7 @@ class CompilationEngine {
 
     this.process("KEYWORD", "DO");
 
-    this.compileTerm(); // same as compiling a subroutine call
+    this.compileTerm();
 
     this.process("SYMBOL", ";");
 
@@ -637,7 +655,7 @@ class CompilationEngine {
 
       this.compileTerm();
     }
-    
+
     this.writeClose("expression");
   }
 
@@ -645,59 +663,56 @@ class CompilationEngine {
    * Compiles a term.
    */
   compileTerm() {
-    this.writeOpen("term");
+    // lookahead to next token.
+    // if it's type "SYMBOL" and is `(` or `.`, this is a subroutineCall and should NOT have <term> tags.
+    // otherwise, this is a term and it SHOULD have <term> tags.
 
-    const tokenType = this.tokenizer.tokenType();
+    const [lookaheadType, lookaheadVal] = this.tokenizer.lookahead(1);
 
-    if (tokenType === "INT_CONST") {
-      this.process("INT_CONST");
-    } else if (tokenType === "STRING_CONST") {
-      this.process("STRING_CONST");
-    } else if (
-      tokenType === "KEYWORD" &&
-      CompilationEngine.keywordConstants.includes(this.tokenizer.keyWord().toLocaleUpperCase())
+    if (
+      lookaheadType === "SYMBOL" &&
+      (lookaheadVal === "(" || lookaheadVal === ".")
     ) {
-      this.process("KEYWORD", CompilationEngine.keywordConstants);
-    } else if (tokenType === "SYMBOL" && this.tokenizer.symbol() === "(") {
-      this.process("SYMBOL", "(");
-
-      this.compileExpression();
-
-      this.process("SYMBOL", ")");
-    } else if (
-      tokenType === "SYMBOL" &&
-      CompilationEngine.unaryOps.includes(this.tokenizer.symbol())
-    ) {
-      this.process("SYMBOL", CompilationEngine.unaryOps);
-
-      this.compileTerm();
-    } else if (tokenType === "IDENTIFIER") {
-      // determine if this is a variable name or a subroutine call, by looking ahead one token -- if it's `(` or `.`, it's a subroutine call, otherwise it's a variable
-
-      const lookahead =
-        this.tokenizer._tokens[this.tokenizer.currentTokenIndex + 1];
-
-      if (lookahead === "(") {
+      if (lookaheadVal === "(") {
         this.process("IDENTIFIER");
-
         this.process("SYMBOL", "(");
-
         this.compileExpressionList();
-
         this.process("SYMBOL", ")");
-      } else if (lookahead === ".") {
+      } else if (lookaheadVal === ".") {
         this.process("IDENTIFIER");
-
         this.process("SYMBOL", ".");
-
         this.process("IDENTIFIER");
-
         this.process("SYMBOL", "(");
-
         this.compileExpressionList();
-
         this.process("SYMBOL", ")");
-      } else {
+      }
+    } else {
+      this.writeOpen("term");
+
+      const tokenType = this.tokenizer.tokenType();
+
+      if (tokenType === "INT_CONST") {
+        this.process("INT_CONST");
+      } else if (tokenType === "STRING_CONST") {
+        this.process("STRING_CONST");
+      } else if (
+        tokenType === "KEYWORD" &&
+        CompilationEngine.keywordConstants.includes(
+          this.tokenizer.keyWord().toLocaleUpperCase(),
+        )
+      ) {
+        this.process("KEYWORD", CompilationEngine.keywordConstants);
+      } else if (tokenType === "SYMBOL" && this.tokenizer.symbol() === "(") {
+        this.process("SYMBOL", "(");
+        this.compileExpression();
+        this.process("SYMBOL", ")");
+      } else if (
+        tokenType === "SYMBOL" &&
+        CompilationEngine.unaryOps.includes(this.tokenizer.symbol())
+      ) {
+        this.process("SYMBOL", CompilationEngine.unaryOps);
+        this.compileTerm();
+      } else if (tokenType === "IDENTIFIER") {
         this.process("IDENTIFIER");
 
         if (
@@ -705,15 +720,13 @@ class CompilationEngine {
           this.tokenizer.symbol() === "["
         ) {
           this.process("SYMBOL", "[");
-
           this.compileExpression();
-
           this.process("SYMBOL", "]");
         }
       }
-    }
 
-    this.writeClose("term");
+      this.writeClose("term");
+    }
   }
 
   /**
@@ -731,7 +744,9 @@ class CompilationEngine {
       tokenType === "INT_CONST" ||
       tokenType === "STRING_CONST" ||
       (tokenType === "KEYWORD" &&
-        CompilationEngine.keywordConstants.includes(this.tokenizer.symbol().toLocaleUpperCase())) ||
+        CompilationEngine.keywordConstants.includes(
+          this.tokenizer.symbol().toLocaleUpperCase(),
+        )) ||
       (tokenType === "SYMBOL" &&
         (CompilationEngine.unaryOps.includes(this.tokenizer.symbol()) ||
           this.tokenizer.symbol() === "(")) ||
