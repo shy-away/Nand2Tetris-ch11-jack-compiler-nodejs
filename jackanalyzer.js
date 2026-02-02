@@ -199,6 +199,8 @@ class CompilationEngine {
    * @param {string | Array<string>} expectedVals The value type(s) expected (defaults to `null`)
    */
   process(expectedType, expectedVals = null) {
+    // console.log(this.tokenizer.tokenType(), this.tokenizer._currentToken());
+
     if (typeof expectedVals === "string") {
       expectedVals = [expectedVals];
     }
@@ -663,13 +665,12 @@ class CompilationEngine {
    * Compiles a term.
    */
   compileTerm() {
-    // lookahead to next token.
-    // if it's type "SYMBOL" and is `(` or `.`, this is a subroutineCall and should NOT have <term> tags.
-    // otherwise, this is a term and it SHOULD have <term> tags.
-
     const [lookaheadType, lookaheadVal] = this.tokenizer.lookahead(1);
 
+    const tokenType = this.tokenizer.tokenType();
+
     if (
+      tokenType === "IDENTIFIER" &&
       lookaheadType === "SYMBOL" &&
       (lookaheadVal === "(" || lookaheadVal === ".")
     ) {
@@ -688,8 +689,6 @@ class CompilationEngine {
       }
     } else {
       this.writeOpen("term");
-
-      const tokenType = this.tokenizer.tokenType();
 
       if (tokenType === "INT_CONST") {
         this.process("INT_CONST");
