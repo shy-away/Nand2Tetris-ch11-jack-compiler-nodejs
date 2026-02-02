@@ -223,8 +223,6 @@ class CompilationEngine {
    * Compiles a complete class.
    */
   compileClass() {
-    console.log(this.tokenizer._tokens);
-
     this.process("KEYWORD", "CLASS");
     this.process("IDENTIFIER"); // TODO: check that the name of the class is the same as the name of the file?
     this.process("SYMBOL", "{");
