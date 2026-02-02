@@ -151,15 +151,27 @@ class CompilationEngine {
     this.indents = [];
   }
 
+  /**
+   * Write to the output with proper indentation. Automatically handles newlines.
+   * @param {string} str The string to write
+   */
   writeWithIndents(str) {
     this.writer.write(this.indents.join("") + str + "\n");
   }
 
+  /**
+   * Write an opening tag to the output. Adds a layer of indentation.
+   * @param {string} tagName The name of the tag, without any symbols (e.g. tagName of "class" writes `<class>`)
+   */
   writeOpen(tagName) {
     this.writeWithIndents(`<${tagName}>`);
     this.indents.push("  ");
   }
 
+  /**
+   * Write a closing tag to the output. Removes a layer of indentation.
+   * @param {string} tagName The name of the tag, without any symbols (e.g. tagName of "class" writes `</class>`)
+   */
   writeClose(tagName) {
     this.indents.pop();
     this.writeWithIndents(`</${tagName}>`);
