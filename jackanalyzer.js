@@ -517,7 +517,6 @@ class CompilationEngine {
     this.compileStatements();
 
     this.process("SYMBOL", "}");
-
   }
 
   /**
@@ -528,12 +527,28 @@ class CompilationEngine {
   /**
    * Compiles a `return` statement.
    */
-  compileReturn() {}
+  compileReturn() {
+    this.process("KEYWORD", "RETURN");
+
+    if (
+      !(
+        this.tokenizer.tokenType() === "SYMBOL" &&
+        this.tokenizer.symbol() === ";"
+      )
+    ) {
+      this.compileExpression();
+    }
+
+    this.process("SYMBOL", ";");
+  }
 
   /**
    * Compiles an expression.
    */
-  compileExpression() {}
+  compileExpression() {
+    this.writer.write("EXPRESSION");
+    this.tokenizer.advance();
+  }
 
   /**
    * Compiles a term.
