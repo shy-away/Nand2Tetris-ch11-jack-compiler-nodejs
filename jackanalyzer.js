@@ -491,7 +491,7 @@ class CompilationEngine {
       this.tokenizer.keyWord() === "ELSE"
     ) {
       this.process("KEYWORD", "ELSE");
-      
+
       this.process("SYMBOL", "{");
 
       this.compileStatements();
@@ -503,7 +503,22 @@ class CompilationEngine {
   /**
    * Compiles a `while` statement.
    */
-  compileWhile() {}
+  compileWhile() {
+    this.process("KEYWORD", "WHILE");
+
+    this.process("SYMBOL", "(");
+
+    this.compileExpression();
+
+    this.process("SYMBOL", ")");
+
+    this.process("SYMBOL", "{");
+
+    this.compileStatements();
+
+    this.process("SYMBOL", "}");
+
+  }
 
   /**
    * Compiles a `do` statement.
