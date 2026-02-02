@@ -574,14 +574,14 @@ class CompilationEngine {
     const tokenType = this.tokenizer.tokenType();
 
     if (tokenType === "INT_CONST") {
-      this.writer.write(this.tokenizer.intVal());
+      this.process("INT_CONST");
     } else if (tokenType === "STRING_CONST") {
-      this.writer.write(this.tokenizer.stringVal());
+      this.process("STRING_CONST");
     } else if (
       tokenType === "KEYWORD" &&
-      CompilationEngine.keywordConstants.includes(this.tokenizer.keyWord())
+      CompilationEngine.keywordConstants.includes(this.tokenizer.keyWord().toLocaleUpperCase())
     ) {
-      this.writer.write(this.tokenizer.keyWord());
+      this.process("KEYWORD", CompilationEngine.keywordConstants);
     } else if (tokenType === "SYMBOL" && this.tokenizer.symbol() === "(") {
       this.process("SYMBOL", "(");
 
@@ -650,9 +650,10 @@ class CompilationEngine {
     if (
       tokenType === "INT_CONST" ||
       tokenType === "STRING_CONST" ||
+      (tokenType === "KEYWORD" &&
+        CompilationEngine.keywordConstants.includes(this.tokenizer.symbol().toLocaleUpperCase())) ||
       (tokenType === "SYMBOL" &&
-        (CompilationEngine.keywordConstants.includes(this.tokenizer.symbol()) ||
-          CompilationEngine.unaryOps.includes(this.tokenizer.symbol()) ||
+        (CompilationEngine.unaryOps.includes(this.tokenizer.symbol()) ||
           this.tokenizer.symbol() === "(")) ||
       tokenType === "IDENTIFIER"
     ) {
