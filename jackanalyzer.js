@@ -257,7 +257,7 @@ class CompilationEngine {
           );
         }
 
-        this.writeWithIndents(`<symbol> ${val} </symbol>`);
+        this.writeWithIndents(`<symbol> ${xmlSymbolFilter(val)} </symbol>`);
         break;
     }
 
@@ -817,4 +817,23 @@ for (const jackFile of jackFiles) {
   engine.compileClass();
 
   engine.close();
+}
+
+/**
+ * Helper function for converting tokens to valid XML.
+ * @param {string} symbol The symbol to be potentially mapped to correct XML
+ * @returns A symbol guaranteed to work in XML
+ */
+function xmlSymbolFilter(symbol) {
+  const xmlSymbolsTransform = {
+    ">": "&gt;",
+    "<": "&lt;",
+    "&": "&amp;",
+    '"': "&quot;",
+  };
+  if (xmlSymbolsTransform.hasOwnProperty(symbol)) {
+    return xmlSymbolsTransform[symbol];
+  }
+
+  return symbol;
 }
