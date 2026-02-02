@@ -188,7 +188,7 @@ class CompilationEngine {
 
       case "IDENTIFIER":
         this.writer.write(
-          `<identifier> ${this.tokenizer.identifier().toLocaleLowerCase()} </identifier>`,
+          `<identifier> ${this.tokenizer.identifier()} </identifier>`,
         );
         break;
 
