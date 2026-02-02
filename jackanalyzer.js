@@ -137,6 +137,9 @@ class JackTokenizer {
  * Compile tokenized input.
  */
 class CompilationEngine {
+  static keywordConstants = ["TRUE", "FALSE", "NULL", "THIS"];
+  static unaryOps = ["-", "~"];
+
   /**
    * Creates a new compilation engine with the given input and output.
    * @param {string} input The name of the file to be compiled
@@ -560,16 +563,13 @@ class CompilationEngine {
   compileTerm() {
     const tokenType = this.tokenizer.tokenType();
 
-    const keywordConstants = ["TRUE", "FALSE", "NULL", "THIS"];
-    const unaryOps = ["-", "~"];
-
     if (tokenType === "INT_CONST") {
       this.writer.write(this.tokenizer.intVal());
     } else if (tokenType === "STRING_CONST") {
       this.writer.write(this.tokenizer.stringVal());
     } else if (
       tokenType === "KEYWORD" &&
-      keywordConstants.includes(this.tokenizer.keyWord())
+      CompilationEngine.keywordConstants.includes(this.tokenizer.keyWord())
     ) {
       this.writer.write(this.tokenizer.keyWord());
     } else if (tokenType === "SYMBOL" && this.tokenizer.symbol() === "(") {
@@ -580,9 +580,9 @@ class CompilationEngine {
       this.process("SYMBOL", ")");
     } else if (
       tokenType === "SYMBOL" &&
-      unaryOps.includes(this.tokenizer.symbol())
+      CompilationEngine.unaryOps.includes(this.tokenizer.symbol())
     ) {
-      this.process("SYMBOL", unaryOps);
+      this.process("SYMBOL", CompilationEngine.unaryOps);
 
       this.compileTerm();
     } else if (tokenType === "IDENTIFIER") {
@@ -621,7 +621,7 @@ class CompilationEngine {
           this.process("SYMBOL", "[");
 
           this.compileExpression();
-          
+
           this.process("SYMBOL", "]");
         }
       }
@@ -633,7 +633,36 @@ class CompilationEngine {
    * @returns An integer representing the number of expressions in the list.
    */
   compileExpressionList() {
-    return 0;
+    let count = 0;
+
+    const tokenType = this.tokenizer.tokenType();
+
+    if (
+      tokenType === "INT_CONST" ||
+      tokenType === "STRING_CONST" ||
+      (tokenType === "SYMBOL" &&
+        (CompilationEngine.keywordConstants.includes(this.tokenizer.symbol()) ||
+          CompilationEngine.unaryOps.includes(this.tokenizer.symbol()) ||
+          this.tokenizer.symbol() === "(")) ||
+      tokenType === "IDENTIFIER"
+    ) {
+      this.compileExpression();
+
+      count++;
+
+      while (
+        this.tokenizer.tokenType() === "SYMBOL" &&
+        this.tokenizer.symbol() === ","
+      ) {
+        this.process("SYMBOL", ",");
+
+        this.compileExpression();
+
+        count++;
+      }
+    }
+
+    return count;
   }
 
   /**
