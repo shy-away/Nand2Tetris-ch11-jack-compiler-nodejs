@@ -557,7 +557,76 @@ class CompilationEngine {
   /**
    * Compiles a term.
    */
-  compileTerm() {}
+  compileTerm() {
+    const tokenType = this.tokenizer.tokenType();
+
+    const keywordConstants = ["TRUE", "FALSE", "NULL", "THIS"];
+    const unaryOps = ["-", "~"];
+
+    if (tokenType === "INT_CONST") {
+      this.writer.write(this.tokenizer.intVal());
+    } else if (tokenType === "STRING_CONST") {
+      this.writer.write(this.tokenizer.stringVal());
+    } else if (
+      tokenType === "KEYWORD" &&
+      keywordConstants.includes(this.tokenizer.keyWord())
+    ) {
+      this.writer.write(this.tokenizer.keyWord());
+    } else if (tokenType === "SYMBOL" && this.tokenizer.symbol() === "(") {
+      this.process("SYMBOL", "(");
+
+      this.compileExpression();
+
+      this.process("SYMBOL", ")");
+    } else if (
+      tokenType === "SYMBOL" &&
+      unaryOps.includes(this.tokenizer.symbol())
+    ) {
+      this.process("SYMBOL", unaryOps);
+
+      this.compileTerm();
+    } else if (tokenType === "IDENTIFIER") {
+      // determine if this is a variable name or a subroutine call, by looking ahead one token -- if it's `(` or `.`, it's a subroutine call, otherwise it's a variable
+
+      const lookahead =
+        this.tokenizer._tokens[this.tokenizer.currentTokenIndex + 1];
+
+      if (lookahead === "(") {
+        this.process("IDENTIFIER");
+
+        this.process("SYMBOL", "(");
+
+        this.compileExpressionList();
+
+        this.process("SYMBOL", ")");
+      } else if (lookahead === ".") {
+        this.process("IDENTIFIER");
+
+        this.process("SYMBOL", ".");
+
+        this.process("IDENTIFIER");
+
+        this.process("SYMBOL", "(");
+
+        this.compileExpressionList();
+
+        this.process("SYMBOL", ")");
+      } else {
+        this.process("IDENTIFIER");
+
+        if (
+          this.tokenizer.tokenType() === "SYMBOL" &&
+          this.tokenizer.symbol() === "["
+        ) {
+          this.process("SYMBOL", "[");
+
+          this.compileExpression();
+          
+          this.process("SYMBOL", "]");
+        }
+      }
+    }
+  }
 
   /**
    * Compiles a (possibly empty) comma-separated list of expressions.
