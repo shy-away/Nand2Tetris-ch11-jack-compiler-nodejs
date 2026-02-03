@@ -91,12 +91,12 @@ class JackTokenizer {
       return "KEYWORD";
     } else if (JackTokenizer.regexSymbol.test(currentToken)) {
       return "SYMBOL";
+    } else if (JackTokenizer.regexStringConst.test(currentToken)) {
+      return "STRING_CONST";
     } else if (JackTokenizer.regexIdentifier.test(currentToken)) {
       return "IDENTIFIER";
     } else if (JackTokenizer.regexIntConst.test(currentToken)) {
       return "INT_CONST";
-    } else if (JackTokenizer.regexStringConst.test(currentToken)) {
-      return "STRING_CONST";
     } else {
       throw new Error("Unknown token type");
     }
@@ -244,7 +244,7 @@ class CompilationEngine {
 
       case "STRING_CONST":
         this.writeWithIndents(
-          `<stringConstant> ${this.tokenizer.stringVal()} <stringConstant>`,
+          `<stringConstant> ${this.tokenizer.stringVal()} </stringConstant>`,
         );
         break;
 
