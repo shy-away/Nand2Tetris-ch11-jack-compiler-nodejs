@@ -11,7 +11,7 @@ const path = require("node:path");
  * Tokenizes Jack files. Ignores whitespace and supports single line, multi-line, and API comments.
  */
 class JackTokenizer {
-  static regexStripComments = /(\/\/.*\n)|(\/\*[\n\w\W]*?(?:\*\/))/g;
+  static regexStripComments = /(\/\/.*)|(\/\*[\n\w\W]*?(?:\*\/))/g;
   static regexAllTokens =
     /(\"[\w\W\s]*?\")|(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)|(\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~)|\d+|([a-zA-Z_]+\w*)/g;
   static regexKeyword =
