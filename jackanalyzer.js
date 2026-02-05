@@ -610,7 +610,7 @@ class CompilationEngine {
 
     this.process("KEYWORD", "DO");
 
-    this.compileTerm();
+    this.compileTerm(false);
 
     this.process("SYMBOL", ";");
 
@@ -664,10 +664,14 @@ class CompilationEngine {
   /**
    * Compiles a term.
    */
-  compileTerm() {
+  compileTerm(needsTags = true) {
     const [lookaheadType, lookaheadVal] = this.tokenizer.lookahead(1);
 
     const tokenType = this.tokenizer.tokenType();
+
+    if (needsTags) {
+      this.writeOpen("term");
+    }
 
     if (
       tokenType === "IDENTIFIER" &&
@@ -688,8 +692,6 @@ class CompilationEngine {
         this.process("SYMBOL", ")");
       }
     } else {
-      this.writeOpen("term");
-
       if (tokenType === "INT_CONST") {
         this.process("INT_CONST");
       } else if (tokenType === "STRING_CONST") {
@@ -723,7 +725,9 @@ class CompilationEngine {
           this.process("SYMBOL", "]");
         }
       }
+    }
 
+    if (needsTags) {
       this.writeClose("term");
     }
   }
