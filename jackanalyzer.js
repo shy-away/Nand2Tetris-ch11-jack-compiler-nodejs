@@ -15,7 +15,7 @@ class JackTokenizer {
   static regexAllTokens =
     /(\"[\w\W\s]*?\")|(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)|(\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~)|\d+|([a-zA-Z_]+\w*)/g;
   static regexKeyword =
-    /class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return/;
+    /^(class|constructor|function|method|field|static|var|int|char|boolean|void|true|false|null|this|let|do|if|else|while|return)$/;
   static regexSymbol = /\{|\}|\(|\)|\[|\]|\.|,|;|\+|-|\*|\/|\&|\||<|>|=|~/;
   static regexIntConst = /\d/;
   static regexStringConst = /\"[\w\W\s]*?\"/;
@@ -817,6 +817,8 @@ for (const jackFile of jackFiles) {
   );
 
   const engine = new CompilationEngine(jackFile, outputFile);
+
+  // console.log(engine.tokenizer._tokens.join(" "));
 
   engine.compileClass();
 
