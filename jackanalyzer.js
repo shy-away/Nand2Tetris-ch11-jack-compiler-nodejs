@@ -784,6 +784,61 @@ class CompilationEngine {
   }
 }
 
+/**
+ * Track symbol mappings.
+ */
+class SymbolTable {
+  /**
+   * Create a new symbol table.
+   */
+  constructor() {
+    this.table = [];
+    this.reset();
+  }
+
+  /**
+   * Resets all internal counters to 0.
+   */
+  reset() {
+    this.countStatic = 0;
+    this.countField = 0;
+    this.countArg = 0;
+    this.countVar = 0;
+  }
+
+  /**
+   *
+   * @param {string} name The name of the new variable
+   * @param {string} type The type of the new variable
+   * @param {("STATIC"|"FIELD"|"ARG"|"VAR")} kind The kind of variable being added
+   */
+  define(name, type, kind) {
+    let index;
+
+    switch (kind) {
+      case "STATIC":
+        index = this.countStatic++;
+        break;
+      case "FIELD":
+        index = this.countField++;
+        break;
+      case "ARG":
+        index = this.countArg++;
+        break;
+      case "VAR":
+        index = this.countVar++;
+        break;
+    }
+
+    this.table.push({
+      name,
+      type,
+      kind,
+      index,
+    });
+  }
+}
+
 const inputPath = process.argv[2];
 const isDir = lstatSync(inputPath).isDirectory();
 
@@ -810,6 +865,11 @@ if (isDir) {
 }
 
 for (const jackFile of jackFiles) {
+  const st = new SymbolTable();
+  st.define("x", "int", "FIELD");
+  console.log(st.countField);
+  console.log(st.countStatic);
+
   let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: in chapter 11, make output .vm
   outputFile = path.join(
     isDir ? inputPath : path.dirname(inputPath),
