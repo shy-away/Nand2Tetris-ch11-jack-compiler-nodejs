@@ -837,6 +837,64 @@ class SymbolTable {
       index,
     });
   }
+
+  /**
+   * Get the count of variables of the kind requested.
+   * @param {("STATIC"|"FIELD"|"ARG"|"VAR")} kind The kind of variable
+   * @returns The count of the kind of variable requested
+   */
+  varCount(kind) {
+    switch(kind) {
+      case "STATIC":
+        return this.countStatic;
+      case "FIELD":
+        return this.countField;
+      case "ARG":
+        return this.countArg;
+      case "VAR":
+        return this.countVar;
+    }
+  }
+
+  /**
+   * Get the specified identifier's kind.
+   * @param {string} name The name of an identifier
+   * @returns The specified identifier's kind, or "NONE" if the identifier is not in the table
+   */
+  kindOf(name) {
+    for (const symbol of this.table) {
+      if (symbol.name === name) {
+        return symbol.kind;
+      }
+    }
+    return "NONE";
+  }
+
+  /**
+   * Get the specified variable's type.
+   * @param {string} name The name of a variable
+   * @returns The specified variable's type
+   */
+  typeOf(name) {
+    for (const symbol of this.table) {
+      if (symbol.name === name) {
+        return symbol.type;
+      }
+    }
+  }
+
+  /**
+   * Get the specified variable's index.
+   * @param {string} name The name of a variable
+   * @returns The specified variable's index
+   */
+  indexOf(name) {
+    for (const symbol of this.table) {
+      if (symbol.name === name) {
+        return symbol.index;
+      }
+    }
+  }
 }
 
 const inputPath = process.argv[2];
@@ -867,8 +925,29 @@ if (isDir) {
 for (const jackFile of jackFiles) {
   const st = new SymbolTable();
   st.define("x", "int", "FIELD");
-  console.log(st.countField);
-  console.log(st.countStatic);
+  st.define("y", "char", "STATIC");
+  st.define("z", "bool", "ARG");
+  st.define("a", "int", "ARG");
+  console.log(st.varCount("FIELD"));
+  console.log(st.varCount("STATIC"));
+  console.log(st.varCount("ARG"));
+  console.log(st.varCount("VAR"));
+  
+  console.log(st.kindOf("x"));
+  console.log(st.typeOf("x"));
+  console.log(st.indexOf("x"));
+
+  console.log(st.kindOf("y"));
+  console.log(st.typeOf("y"));
+  console.log(st.indexOf("y"));
+
+  console.log(st.kindOf("z"));
+  console.log(st.typeOf("z"));
+  console.log(st.indexOf("z"));
+
+  console.log(st.kindOf("a"));
+  console.log(st.typeOf("a"));
+  console.log(st.indexOf("a"));
 
   let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: in chapter 11, make output .vm
   outputFile = path.join(
