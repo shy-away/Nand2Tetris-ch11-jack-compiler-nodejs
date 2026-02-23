@@ -321,18 +321,18 @@ class CompilationEngine {
 
         if (classKind === "NONE") {
           // must be a subroutine or class
-          // TODO: find a way to determine subroutine or class status -- check if first letter is upper/lowercase?
-          category = "CLASS";
+          // if it is a subroutine, category will already be "SUBROUTINE", otherwise it will be undefined
+          category = category ?? "CLASS";
+        } else {
+          category = classKind;
+          type = this.symbolTableClass.typeOf(currentIdentifier);
+          index = this.symbolTableClass.indexOf(currentIdentifier);
         }
-
-        category = classKind;
-        type = this.symbolTableClass.typeOf(currentIdentifier);
-        index = this.symbolTableClass.indexOf(currentIdentifier);
+      } else {
+        category = subroutineKind;
+        type = this.symbolTableSubroutine.typeOf(currentIdentifier);
+        index = this.symbolTableSubroutine.indexOf(currentIdentifier);
       }
-
-      category = subroutineKind;
-      type = this.symbolTableSubroutine.typeOf(currentIdentifier);
-      index = this.symbolTableSubroutine.indexOf(currentIdentifier);
     } else {
       if (category === "STATIC" || category === "FIELD") {
         if (this.symbolTableClass.kindOf(currentIdentifier) === category) {
