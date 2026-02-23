@@ -280,6 +280,8 @@ class CompilationEngine {
    * @returns The current identifier token
    */
   processIdentifier(isDeclaration, category = undefined, type = undefined) {
+    // console.log("IDENTIFIER", this.tokenizer._currentToken());
+
     if (this.tokenizer.tokenType() !== "IDENTIFIER") {
       throw new Error(
         `Expected identifier but found '${this.tokenizer._currentToken()}' with type ${this.tokenizer.tokenType()}`,
@@ -389,7 +391,7 @@ class CompilationEngine {
     this.writeOpen("class");
 
     this.process("KEYWORD", "CLASS");
-    this.process("IDENTIFIER"); // TODO: check that the name of the class is the same as the name of the file?
+    this.processIdentifier(true, "CLASS");
     this.process("SYMBOL", "{");
 
     while (
@@ -424,27 +426,29 @@ class CompilationEngine {
 
     const staticOrField = ["STATIC", "FIELD"];
 
+    let category;
+
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
       staticOrField.includes(this.tokenizer.keyWord())
     ) {
-      this.process("KEYWORD", staticOrField);
+      category = this.process("KEYWORD", staticOrField);
     } else {
       throw new Error(
         `Expected keyword in ${staticOrField}, but found ${this.tokenizer._currentToken()}`,
       );
     }
 
-    this._processType();
+    const type = this._processType();
 
-    this.process("IDENTIFIER");
+    this.processIdentifier(true, category, type);
 
     while (
       this.tokenizer.tokenType() === "SYMBOL" &&
       this.tokenizer.symbol() === ","
     ) {
       this.process("SYMBOL", ",");
-      this.process("IDENTIFIER");
+      this.processIdentifier(true, category, type);
     }
 
     this.process("SYMBOL", ";");
@@ -477,7 +481,8 @@ class CompilationEngine {
    * Compiles a complete method, function, or constructor.
    */
   compileSubroutine() {
-    // TODO: begin with this.stSubroutine.define("this", this.className, "ARG");
+    this.symbolTableSubroutine.define("this", this.className, "ARG");
+
     this.writeOpen("subroutineDec");
 
     // ('constructor' | 'function' | 'method')
@@ -504,7 +509,7 @@ class CompilationEngine {
       this._processType();
     }
 
-    this.process("IDENTIFIER");
+    const subroutineName = this.processIdentifier(true, "SUBROUTINE");
 
     this.process("SYMBOL", "(");
 
@@ -515,7 +520,11 @@ class CompilationEngine {
     this.compileSubroutineBody();
 
     this.writeClose("subroutineDec");
-    // TODO: end with this.stSubroutine.reset();
+
+    // console.log(`symbol table for subroutine ${subroutineName}:`);
+    // console.log(this.symbolTableSubroutine.table);
+
+    this.symbolTableSubroutine.reset();
   }
 
   /**
@@ -531,9 +540,9 @@ class CompilationEngine {
         intCharOrBool.includes(this.tokenizer.keyWord())) ||
       this.tokenizer.tokenType() === "IDENTIFIER"
     ) {
-      this._processType();
+      let type = this._processType();
 
-      this.process("IDENTIFIER");
+      this.processIdentifier(true, "ARG", type);
 
       while (
         this.tokenizer.tokenType() === "SYMBOL" &&
@@ -541,9 +550,9 @@ class CompilationEngine {
       ) {
         this.process("SYMBOL", ",");
 
-        this._processType();
+        type = this._processType();
 
-        this.process("IDENTIFIER");
+        this.processIdentifier(true, "ARG", type);
       }
     }
 
@@ -580,9 +589,9 @@ class CompilationEngine {
 
     this.process("KEYWORD", "VAR");
 
-    this._processType();
+    let type = this._processType();
 
-    this.process("IDENTIFIER");
+    this.processIdentifier(true, "VAR", type);
 
     while (
       this.tokenizer.tokenType() === "SYMBOL" &&
@@ -590,7 +599,7 @@ class CompilationEngine {
     ) {
       this.process("SYMBOL", ",");
 
-      this.process("IDENTIFIER");
+      this.processIdentifier(true, "VAR", type);
     }
 
     this.process("SYMBOL", ";");
@@ -642,7 +651,7 @@ class CompilationEngine {
 
     this.process("KEYWORD", "LET");
 
-    this.process("IDENTIFIER");
+    this.processIdentifier(false);
 
     if (
       this.tokenizer.tokenType() === "SYMBOL" &&
@@ -800,14 +809,14 @@ class CompilationEngine {
       (lookaheadVal === "(" || lookaheadVal === ".")
     ) {
       if (lookaheadVal === "(") {
-        this.process("IDENTIFIER");
+        this.processIdentifier(false, "SUBROUTINE");
         this.process("SYMBOL", "(");
         this.compileExpressionList();
         this.process("SYMBOL", ")");
       } else if (lookaheadVal === ".") {
-        this.process("IDENTIFIER");
+        this.processIdentifier(false); // class name or variable name
         this.process("SYMBOL", ".");
-        this.process("IDENTIFIER");
+        this.processIdentifier(false, "SUBROUTINE");
         this.process("SYMBOL", "(");
         this.compileExpressionList();
         this.process("SYMBOL", ")");
@@ -835,7 +844,7 @@ class CompilationEngine {
         this.process("SYMBOL", CompilationEngine.unaryOps);
         this.compileTerm();
       } else if (tokenType === "IDENTIFIER") {
-        this.process("IDENTIFIER");
+        this.processIdentifier(false); // variable name
 
         if (
           this.tokenizer.tokenType() === "SYMBOL" &&
@@ -1044,32 +1053,6 @@ if (isDir) {
 }
 
 for (const jackFile of jackFiles) {
-  const st = new SymbolTable();
-  st.define("x", "int", "FIELD");
-  st.define("y", "char", "STATIC");
-  st.define("z", "bool", "ARG");
-  st.define("a", "int", "ARG");
-  console.log(st.varCount("FIELD"));
-  console.log(st.varCount("STATIC"));
-  console.log(st.varCount("ARG"));
-  console.log(st.varCount("VAR"));
-
-  console.log(st.kindOf("x"));
-  console.log(st.typeOf("x"));
-  console.log(st.indexOf("x"));
-
-  console.log(st.kindOf("y"));
-  console.log(st.typeOf("y"));
-  console.log(st.indexOf("y"));
-
-  console.log(st.kindOf("z"));
-  console.log(st.typeOf("z"));
-  console.log(st.indexOf("z"));
-
-  console.log(st.kindOf("a"));
-  console.log(st.typeOf("a"));
-  console.log(st.indexOf("a"));
-
   let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: in chapter 11, make output .vm
   outputFile = path.join(
     isDir ? inputPath : path.dirname(inputPath),
@@ -1081,6 +1064,9 @@ for (const jackFile of jackFiles) {
   // console.log(engine.tokenizer._tokens.join(" "));
 
   engine.compileClass();
+
+  // console.log(`class-level symbol table for ${outputFile}:`);
+  // console.log(engine.symbolTableClass.table);
 
   engine.close();
 }
