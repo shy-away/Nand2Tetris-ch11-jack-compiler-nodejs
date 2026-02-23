@@ -1115,7 +1115,7 @@ if (isDir) {
   if (jackFiles.length === 0)
     throw new Error("No Jack files in specified directory");
   jackFiles.forEach((e) => {
-    if (e.slice(0, 1) === e.slice(0, 1).toLocaleLowerCase())
+    if (path.basename(e).slice(0, 1) === e.slice(0, 1).toLocaleLowerCase())
       throw new Error("All Jack files must begin with a capital letter");
   });
 } else {
