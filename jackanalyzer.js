@@ -89,10 +89,10 @@ class JackTokenizer {
 
     if (JackTokenizer.regexKeyword.test(currentToken)) {
       return "KEYWORD";
-    } else if (JackTokenizer.regexSymbol.test(currentToken)) {
-      return "SYMBOL";
     } else if (JackTokenizer.regexStringConst.test(currentToken)) {
       return "STRING_CONST";
+    } else if (JackTokenizer.regexSymbol.test(currentToken)) {
+      return "SYMBOL";
     } else if (JackTokenizer.regexIdentifier.test(currentToken)) {
       return "IDENTIFIER";
     } else if (JackTokenizer.regexIntConst.test(currentToken)) {
