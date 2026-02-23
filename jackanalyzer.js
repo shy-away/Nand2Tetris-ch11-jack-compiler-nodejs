@@ -275,8 +275,9 @@ class CompilationEngine {
   /**
    * Process all identifiers. (This operation is separate from main `process()` method because this method requires different context.)
    * @param {boolean} isDeclaration Context flag indicating whether the identifier is being declared or simply used
-   * @param {("STATIC"|"FIELD"|"ARG"|"VAR"|"CLASS"|"SUBROUTINE")} category The category of the identifier. Must be defined if isDeclaration is true.
-   * @param {string} type The type of the identifier. Must be defined if isDeclaration is true.
+   * @param {("STATIC"|"FIELD"|"ARG"|"VAR"|"CLASS"|"SUBROUTINE")} category The category of the identifier. Must be defined if isDeclaration is true OR if category is "CLASS" or "SUBROUTINE".
+   * @param {string} type The type of the identifier. Must be defined if isDeclaration is true AND category is "STATIC", "FIELD", "ARG", or "VAR".
+   * @returns The current identifier token
    */
   processIdentifier(isDeclaration, category = undefined, type = undefined) {
     if (this.tokenizer.tokenType() !== "IDENTIFIER") {
@@ -377,6 +378,8 @@ class CompilationEngine {
     this.writeClose("identifierInfo");
 
     this.tokenizer.advance();
+
+    return currentIdentifier;
   }
 
   /**
