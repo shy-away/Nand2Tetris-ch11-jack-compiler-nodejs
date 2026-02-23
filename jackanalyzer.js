@@ -155,6 +155,7 @@ class JackTokenizer {
 class CompilationEngine {
   static keywordConstants = ["TRUE", "FALSE", "NULL", "THIS"];
   static unaryOps = ["-", "~"];
+  static variableKinds = ["FIELD", "STATIC", "ARG", "VAR"];
 
   /**
    * Creates a new compilation engine with the given input and output.
@@ -163,8 +164,12 @@ class CompilationEngine {
    */
   constructor(input, output) {
     this.tokenizer = new JackTokenizer(input);
+    this.className = path.basename(input);
     this.writer = createWriteStream(output);
     this.indents = [];
+
+    this.symbolTableClass = new SymbolTable();
+    this.symbolTableSubroutine = new SymbolTable();
   }
 
   /**
@@ -197,6 +202,7 @@ class CompilationEngine {
    * Process the current token, given an expected token type and optional value type(s) for keywords and symbols. Advances the tokenizer.
    * @param {string} expectedType The token type expected
    * @param {string | Array<string>} expectedVals The value type(s) expected (defaults to `null`)
+   * @returns The current token
    */
   process(expectedType, expectedVals = null) {
     // console.log(this.tokenizer.tokenType(), this.tokenizer._currentToken());
@@ -230,11 +236,11 @@ class CompilationEngine {
         );
         break;
 
-      case "IDENTIFIER":
-        this.writeWithIndents(
-          `<identifier> ${this.tokenizer.identifier()} </identifier>`,
-        );
-        break;
+      // case "IDENTIFIER":
+      //   this.writeWithIndents(
+      //     `<identifier> ${this.tokenizer.identifier()} </identifier>`,
+      //   );
+      //   break;
 
       case "INT_CONST":
         this.writeWithIndents(
@@ -260,6 +266,115 @@ class CompilationEngine {
         this.writeWithIndents(`<symbol> ${xmlSymbolFilter(val)} </symbol>`);
         break;
     }
+
+    this.tokenizer.advance();
+
+    return this.tokenizer._currentToken();
+  }
+
+  /**
+   * Process all identifiers. (This operation is separate from main `process()` method because this method requires different context.)
+   * @param {boolean} isDeclaration Context flag indicating whether the identifier is being declared or simply used
+   * @param {("STATIC"|"FIELD"|"ARG"|"VAR"|"CLASS"|"SUBROUTINE")} category The category of the identifier. Must be defined if isDeclaration is true.
+   * @param {string} type The type of the identifier. Must be defined if isDeclaration is true.
+   */
+  processIdentifier(isDeclaration, category = undefined, type = undefined) {
+    if (this.tokenizer.tokenType() !== "IDENTIFIER") {
+      throw new Error(
+        `Expected identifier but found '${this.tokenizer._currentToken()}' with type ${this.tokenizer.tokenType()}`,
+      );
+    }
+
+    const currentIdentifier = this.tokenizer.identifier();
+    let index;
+
+    this.writeOpen("identifierInfo");
+
+    // IF isDeclaration is false:
+    // check if it's already in stSubroutine
+    // if not, check if it's already in stClass
+    // if not, the current identifier must be a subroutine or class (assuming no errors).
+
+    // ELSE (if isDeclaration is true)...
+
+    // IF category is "STATIC" or "FIELD":
+    // check if it's already in stClass
+    // if yes, throw an error. This variable has already been declared.
+    // if not, define it in stClass
+
+    // IF category is "ARG" or "VAR":
+    // check if it's already in stSubroutine
+    // if yes, throw an error. This variable has already been declared.
+    // if not, define it in stSubroutine
+
+    // IF category is "CLASS":
+    // check that this is the same as the name of the file
+    // if not, throw an error. Class name does not match file name
+    // Note: this should only execute once per file, right at the beginning.
+
+    if (!isDeclaration) {
+      const subroutineKind =
+        this.symbolTableSubroutine.kindOf(currentIdentifier);
+
+      if (subroutineKind === "NONE") {
+        const classKind = this.symbolTableClass.kindOf(currentIdentifier);
+
+        if (classKind === "NONE") {
+          // must be a subroutine or class
+          // TODO: find a way to determine subroutine or class status -- check if first letter is upper/lowercase?
+          category = "CLASS";
+        }
+
+        category = classKind;
+        type = this.symbolTableClass.typeOf(currentIdentifier);
+        index = this.symbolTableClass.indexOf(currentIdentifier);
+      }
+
+      category = subroutineKind;
+      type = this.symbolTableSubroutine.typeOf(currentIdentifier);
+      index = this.symbolTableSubroutine.indexOf(currentIdentifier);
+    } else {
+      if (category === "STATIC" || category === "FIELD") {
+        if (this.symbolTableClass.kindOf(currentIdentifier) === category) {
+          throw new Error(
+            `Variable '${currentIdentifier}' of kind ${category} already previously defined in class scope`,
+          );
+        }
+
+        this.symbolTableClass.define(currentIdentifier, type, category);
+        index = this.symbolTableClass.indexOf(currentIdentifier);
+      } else if (category === "ARG" || category === "VAR") {
+        if (this.symbolTableSubroutine.kindOf(currentIdentifier) === category) {
+          throw new Error(
+            `Variable '${currentIdentifier}' of kind ${category} already previously defined in subroutine scope`,
+          );
+        }
+
+        this.symbolTableSubroutine.define(currentIdentifier, type, category);
+        index = this.symbolTableSubroutine.indexOf(currentIdentifier);
+      } else if (category === "CLASS") {
+        if (currentIdentifier !== this.className) {
+          throw new Error(
+            `Class name '${currentIdentifier}' does not match file name '${this.className}'`,
+          );
+        }
+      }
+    }
+
+    this.writeWithIndents(
+      `<identifierName> ${currentIdentifier} </identifierName>`,
+    );
+    this.writeWithIndents(
+      `<identifierCategory> ${category} </identifierCategory>`,
+    );
+    if (CompilationEngine.variableKinds.includes(category)) {
+      this.writeWithIndents(`<identifierIndex> ${index} </identifierIndex>`);
+    }
+    this.writeWithIndents(
+      `<identifierUsage> ${isDeclaration ? "declaring" : "using"} </identifierUsage>`,
+    );
+
+    this.writeClose("identifierInfo");
 
     this.tokenizer.advance();
   }
@@ -358,6 +473,7 @@ class CompilationEngine {
    * Compiles a complete method, function, or constructor.
    */
   compileSubroutine() {
+    // TODO: begin with this.stSubroutine.define("this", this.className, "ARG");
     this.writeOpen("subroutineDec");
 
     // ('constructor' | 'function' | 'method')
@@ -395,6 +511,7 @@ class CompilationEngine {
     this.compileSubroutineBody();
 
     this.writeClose("subroutineDec");
+    // TODO: end with this.stSubroutine.reset();
   }
 
   /**
@@ -844,7 +961,7 @@ class SymbolTable {
    * @returns The count of the kind of variable requested
    */
   varCount(kind) {
-    switch(kind) {
+    switch (kind) {
       case "STATIC":
         return this.countStatic;
       case "FIELD":
@@ -932,7 +1049,7 @@ for (const jackFile of jackFiles) {
   console.log(st.varCount("STATIC"));
   console.log(st.varCount("ARG"));
   console.log(st.varCount("VAR"));
-  
+
   console.log(st.kindOf("x"));
   console.log(st.typeOf("x"));
   console.log(st.indexOf("x"));
