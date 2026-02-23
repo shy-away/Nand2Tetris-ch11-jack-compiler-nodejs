@@ -1027,6 +1027,79 @@ class SymbolTable {
   }
 }
 
+/**
+ * Writes VM commands to a file with a given name.
+ */
+class VMWriter {
+  constructor(outputFile) {
+    this.writer = createWriteStream(outputFile);
+  }
+
+  /**
+   * Writes a VM `push` command.
+   * @param {("CONSTANT"|"ARGUMENT"|"LOCAL"|"STATIC"|"THIS"|"THAT"|"POINTER"|"TEMP")} segment The segment to push from
+   * @param {number} index The index of the selected segment to push from
+   */
+  writePush(segment, index) {}
+
+  /**
+   * Writes a VM `pop` command.
+   * @param {("CONSTANT"|"ARGUMENT"|"LOCAL"|"STATIC"|"THIS"|"THAT"|"POINTER"|"TEMP")} segment The segment to pop into
+   * @param {number} index The index of the selected segment to pop into
+   */
+  writePop(segment, index) {}
+
+  /**
+   * Writes a VM arithmetic-logical command.
+   * @param {("ADD"|"SUB"|"NEG"|"EQ"|"GT"|"LT"|"AND"|"OR"|"NOT")} command The command to write
+   */
+  writeArithmetic(command) {}
+
+  /**
+   * Writes a VM `label` command.
+   * @param {string} label The label to write
+   */
+  writeLabel(label) {}
+
+  /**
+   * Writes a VM `goto` command.
+   * @param {string} label The label to use
+   */
+  writeGoto(label) {}
+
+  /**
+   * Writes a VM `if-goto` command.
+   * @param {string} label The label to use
+   */
+  writeIf(label) {}
+
+  /**
+   * Writes a VM `call` command.
+   * @param {string} name The name of the function to call
+   * @param {number} nArgs The number of arguments the function will use
+   */
+  writeCall(name, nArgs) {}
+
+  /**
+   * Writes a VM `function` command.
+   * @param {string} name The name of the function
+   * @param {number} nVars The number of variables the function accepts
+   */
+  writeFunction(name, nVars) {}
+
+  /**
+   * Writes a VM `return` command.
+   */
+  writeReturn() {}
+
+  /**
+   * Closes the output stream.
+   */
+  close() {
+    this.writer.close();
+  }
+}
+
 const inputPath = process.argv[2];
 const isDir = lstatSync(inputPath).isDirectory();
 
