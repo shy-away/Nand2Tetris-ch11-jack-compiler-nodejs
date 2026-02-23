@@ -913,7 +913,6 @@ class SymbolTable {
    * Create a new symbol table.
    */
   constructor() {
-    this.table = [];
     this.reset();
   }
 
@@ -921,6 +920,7 @@ class SymbolTable {
    * Resets all internal counters to 0.
    */
   reset() {
+    this.table = [];
     this.countStatic = 0;
     this.countField = 0;
     this.countArg = 0;
