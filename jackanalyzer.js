@@ -393,6 +393,8 @@ class CompilationEngine {
 
     this.process("KEYWORD", "CLASS");
     this.processIdentifier(true, "CLASS");
+    this.vmWriter.writeLn(`// Compiled ${this.className}.jack:`);
+
     this.process("SYMBOL", "{");
 
     while (
@@ -511,6 +513,7 @@ class CompilationEngine {
     }
 
     const subroutineName = this.processIdentifier(true, "SUBROUTINE");
+    this.symbolTableSubroutine.setName(subroutineName);
 
     this.process("SYMBOL", "(");
 
@@ -574,6 +577,11 @@ class CompilationEngine {
     ) {
       this.compileVarDec();
     }
+
+    this.vmWriter.writeFunction(
+      this.className + "." + this.symbolTableSubroutine.name,
+      this.symbolTableSubroutine.varCount("VAR"),
+    );
 
     this.compileStatements();
 
@@ -922,13 +930,15 @@ class CompilationEngine {
 class SymbolTable {
   /**
    * Create a new symbol table.
+   * @param {string} name The name associated with the table
    */
-  constructor() {
+  constructor(name = "") {
     this.reset();
+    this.setName(name);
   }
 
   /**
-   * Resets all internal counters to 0.
+   * Resets all internal variables.
    */
   reset() {
     this.table = [];
@@ -936,6 +946,15 @@ class SymbolTable {
     this.countField = 0;
     this.countArg = 0;
     this.countVar = 0;
+    this.setName("");
+  }
+
+  /**
+   * Set the name of the table.
+   * @param {string} name The new name to be associated with the table
+   */
+  setName(name) {
+    this.name = name;
   }
 
   /**
