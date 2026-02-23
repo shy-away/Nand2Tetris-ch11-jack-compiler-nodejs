@@ -243,15 +243,15 @@ class CompilationEngine {
       //   break;
 
       case "INT_CONST":
-        this.writeWithIndents(
-          `<integerConstant> ${this.tokenizer.intVal()} </integerConstant>`,
-        );
+        val = this.tokenizer.intVal();
+
+        this.writeWithIndents(`<integerConstant> ${val} </integerConstant>`);
         break;
 
       case "STRING_CONST":
-        this.writeWithIndents(
-          `<stringConstant> ${this.tokenizer.stringVal()} </stringConstant>`,
-        );
+        val = this.tokenizer.stringVal();
+
+        this.writeWithIndents(`<stringConstant> ${val} </stringConstant>`);
         break;
 
       case "SYMBOL":
@@ -269,7 +269,7 @@ class CompilationEngine {
 
     this.tokenizer.advance();
 
-    return this.tokenizer._currentToken();
+    return val;
   }
 
   /**
