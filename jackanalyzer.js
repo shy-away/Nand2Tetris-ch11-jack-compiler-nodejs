@@ -165,7 +165,8 @@ class CompilationEngine {
   constructor(input, output) {
     this.tokenizer = new JackTokenizer(input);
     this.className = path.basename(input, ".jack");
-    this.writer = createWriteStream(output);
+    this.writer = createWriteStream(output); // TODO: remove after writing VM commands is complete
+    this.vmWriter = new VMWriter(output.slice(0, -4) + ".vm"); // TODO: refactor so that the engine itself is given the correct .vm output file name
     this.indents = [];
 
     this.symbolTableClass = new SymbolTable();
@@ -911,6 +912,7 @@ class CompilationEngine {
    */
   close() {
     this.writer.close();
+    this.vmWriter.close();
   }
 }
 
@@ -1126,7 +1128,7 @@ if (isDir) {
 }
 
 for (const jackFile of jackFiles) {
-  let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: in chapter 11, make output .vm
+  let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: once all VM translation is done, make output .vm and refactor CompilationEngine
   outputFile = path.join(
     isDir ? inputPath : path.dirname(inputPath),
     outputFile,
