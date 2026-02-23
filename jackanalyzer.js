@@ -1035,6 +1035,15 @@ class SymbolTable {
 class VMWriter {
   constructor(outputFile) {
     this.writer = createWriteStream(outputFile);
+    this.indented = false;
+  }
+
+  /**
+   * Generic write method for writing a string to the VM output. Handles indentation and newlines.
+   * @param {string} str The string to write to the output
+   */
+  writeLn(str) {
+    this.writer.write((this.indented ? "\t" : "") + str + "\n");
   }
 
   /**
@@ -1077,22 +1086,28 @@ class VMWriter {
 
   /**
    * Writes a VM `call` command.
-   * @param {string} name The name of the function to call
+   * @param {string} name The name of the function to call (in the form `XXX.yyy`)
    * @param {number} nArgs The number of arguments the function will use
    */
   writeCall(name, nArgs) {}
 
   /**
    * Writes a VM `function` command.
-   * @param {string} name The name of the function
+   * @param {string} name The name of the function (in the form `XXX.yyy`)
    * @param {number} nVars The number of variables the function accepts
    */
-  writeFunction(name, nVars) {}
+  writeFunction(name, nVars) {
+    this.writeLn(`function ${name} ${nVars}`);
+    this.indented = true;
+  }
 
   /**
    * Writes a VM `return` command.
    */
-  writeReturn() {}
+  writeReturn() {
+    this.writeLn("return");
+    this.indented = false;
+  }
 
   /**
    * Closes the output stream.
