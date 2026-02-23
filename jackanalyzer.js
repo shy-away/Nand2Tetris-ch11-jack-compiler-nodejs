@@ -454,6 +454,7 @@ class CompilationEngine {
 
   /**
    * Helper method for processing/compiling types. (Types aren't non-termials, so they don't get their own `compile` method.)
+   * @returns The type processed.
    */
   _processType() {
     const intCharOrBool = ["INT", "CHAR", "BOOLEAN"];
@@ -462,9 +463,9 @@ class CompilationEngine {
       this.tokenizer.tokenType() === "KEYWORD" &&
       intCharOrBool.includes(this.tokenizer.keyWord())
     ) {
-      this.process("KEYWORD", intCharOrBool);
+      return this.process("KEYWORD", intCharOrBool);
     } else if (this.tokenizer.tokenType() === "IDENTIFIER") {
-      this.process("IDENTIFIER");
+      return this.processIdentifier(false, "CLASS");
     } else {
       throw new Error(
         `Expected keyword in ${intCharOrBool} or identifier, but found ${this.tokenizer._currentToken()}`,
