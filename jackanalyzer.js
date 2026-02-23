@@ -164,7 +164,7 @@ class CompilationEngine {
    */
   constructor(input, output) {
     this.tokenizer = new JackTokenizer(input);
-    this.className = path.basename(input);
+    this.className = path.basename(input, ".jack");
     this.writer = createWriteStream(output);
     this.indents = [];
 
