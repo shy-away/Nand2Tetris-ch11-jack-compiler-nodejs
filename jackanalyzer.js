@@ -156,6 +156,12 @@ class CompilationEngine {
   static keywordConstants = ["TRUE", "FALSE", "NULL", "THIS"];
   static unaryOps = ["-", "~"];
   static variableKinds = ["FIELD", "STATIC", "ARG", "VAR"];
+  static kindsSegmentsMap = {
+    FIELD: "THIS",
+    STATIC: "STATIC",
+    ARG: "ARGUMENT",
+    VAR: "LOCAL",
+  }; // TODO: refactor other switch statements to use this map
 
   /**
    * Creates a new compilation engine with the given input and output.
@@ -681,6 +687,8 @@ class CompilationEngine {
    * Compiles a `let` statement.
    */
   compileLet() {
+    let isArray = false;
+
     this.writeOpen("letStatement");
 
     this.process("KEYWORD", "LET");
@@ -691,11 +699,28 @@ class CompilationEngine {
       this.tokenizer.tokenType() === "SYMBOL" &&
       this.tokenizer.symbol() === "["
     ) {
+      isArray = true;
+      let arrVarIndex;
+      let arrVarKind = this.symbolTableSubroutine.kindOf(variableName);
+      if (arrVarKind === "NONE") {
+        arrVarKind = this.symbolTableClass.kindOf(variableName);
+        if (arrVarKind === "NONE") {
+          throw new Error(`Undeclared variable '${variableName}'`);
+        }
+        arrVarIndex = this.symbolTableClass.indexOf(variableName);
+      } else {
+        arrVarIndex = this.symbolTableSubroutine.indexOf(variableName);
+      }
+
+      const arrVarSegment = CompilationEngine.kindsSegmentsMap[arrVarKind];
+
+      this.vmWriter.writePush(arrVarSegment, arrVarIndex);
+
       this.process("SYMBOL", "[");
-
       this.compileExpression();
-
       this.process("SYMBOL", "]");
+
+      this.vmWriter.writeArithmetic("ADD");
     }
 
     this.process("SYMBOL", "=");
@@ -704,31 +729,38 @@ class CompilationEngine {
 
     this.process("SYMBOL", ";");
 
-    let variableIndex;
-    let variableKind = this.symbolTableSubroutine.kindOf(variableName);
-    if (variableKind === "NONE") {
-      variableKind = this.symbolTableClass.kindOf(variableName);
-      if (variableKind === "NONE") {
-        throw new Error(`Undeclared variable '${variableName}'`);
-      }
-      variableIndex = this.symbolTableClass.indexOf(variableName);
+    if (isArray) {
+      this.vmWriter.writePop("TEMP", 0);
+      this.vmWriter.writePop("POINTER", 1);
+      this.vmWriter.writePush("TEMP", 0);
+      this.vmWriter.writePop("THAT", 0);
     } else {
-      variableIndex = this.symbolTableSubroutine.indexOf(variableName);
-    }
+      let variableIndex;
+      let variableKind = this.symbolTableSubroutine.kindOf(variableName);
+      if (variableKind === "NONE") {
+        variableKind = this.symbolTableClass.kindOf(variableName);
+        if (variableKind === "NONE") {
+          throw new Error(`Undeclared variable '${variableName}'`);
+        }
+        variableIndex = this.symbolTableClass.indexOf(variableName);
+      } else {
+        variableIndex = this.symbolTableSubroutine.indexOf(variableName);
+      }
 
-    switch (variableKind) {
-      case "FIELD":
-        this.vmWriter.writePop("THIS", variableIndex);
-        break;
-      case "STATIC":
-        this.vmWriter.writePop("STATIC", variableIndex);
-        break;
-      case "ARG":
-        this.vmWriter.writePop("ARGUMENT", variableIndex);
-        break;
-      case "VAR":
-        this.vmWriter.writePop("LOCAL", variableIndex);
-        break;
+      switch (variableKind) {
+        case "FIELD":
+          this.vmWriter.writePop("THIS", variableIndex);
+          break;
+        case "STATIC":
+          this.vmWriter.writePop("STATIC", variableIndex);
+          break;
+        case "ARG":
+          this.vmWriter.writePop("ARGUMENT", variableIndex);
+          break;
+        case "VAR":
+          this.vmWriter.writePop("LOCAL", variableIndex);
+          break;
+      }
     }
 
     this.writeClose("letStatement");
@@ -934,7 +966,10 @@ class CompilationEngine {
         this.process("SYMBOL", ")");
 
         this.vmWriter.writePush("POINTER", 0);
-        this.vmWriter.writeCall(this.className + "." + subroutineCalled, nArgs + 1);
+        this.vmWriter.writeCall(
+          this.className + "." + subroutineCalled,
+          nArgs + 1,
+        );
       } else if (lookaheadVal === ".") {
         const classOrVarName = this.processIdentifier(false);
         this.process("SYMBOL", ".");
@@ -992,7 +1027,14 @@ class CompilationEngine {
         const int = this.process("INT_CONST");
         this.vmWriter.writePush("CONSTANT", int);
       } else if (tokenType === "STRING_CONST") {
-        this.process("STRING_CONST");
+        const string = this.process("STRING_CONST");
+        this.vmWriter.writePush("CONSTANT", string.length);
+        this.vmWriter.writeCall("String.new", 1);
+
+        for (let i = 0; i < string.length; i++) {
+          this.vmWriter.writePush("CONSTANT", string.charCodeAt(i));
+          this.vmWriter.writeCall("String.appendChar", 2);
+        }
       } else if (
         tokenType === "KEYWORD" &&
         CompilationEngine.keywordConstants.includes(
@@ -1043,9 +1085,30 @@ class CompilationEngine {
           this.tokenizer.tokenType() === "SYMBOL" &&
           this.tokenizer.symbol() === "["
         ) {
+          let arrVarIndex;
+          let arrVarKind = this.symbolTableSubroutine.kindOf(variableName);
+          if (arrVarKind === "NONE") {
+            arrVarKind = this.symbolTableClass.kindOf(variableName);
+            if (arrVarKind === "NONE") {
+              throw new Error(`Undeclared variable '${variableName}'`);
+            }
+            arrVarIndex = this.symbolTableClass.indexOf(variableName);
+          } else {
+            arrVarIndex = this.symbolTableSubroutine.indexOf(variableName);
+          }
+
+          const arrVarSegment = CompilationEngine.kindsSegmentsMap[arrVarKind];
+
+          this.vmWriter.writePush(arrVarSegment, arrVarIndex);
+
           this.process("SYMBOL", "[");
           this.compileExpression();
           this.process("SYMBOL", "]");
+
+          this.vmWriter.writeArithmetic("ADD");
+
+          this.vmWriter.writePop("POINTER", 1);
+          this.vmWriter.writePush("THAT", 0);
         } else {
           let variableIndex;
           let variableKind = this.symbolTableSubroutine.kindOf(variableName);
