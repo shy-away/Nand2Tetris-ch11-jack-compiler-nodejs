@@ -1099,15 +1099,15 @@ class SymbolTable {
 class VMWriter {
   constructor(outputFile) {
     this.writer = createWriteStream(outputFile);
-    this.indented = false;
   }
 
   /**
-   * Generic write method for writing a string to the VM output. Handles indentation and newlines.
+   * Generic write method for writing a string to the VM output. Handles newlines and allows control over indentation.
    * @param {string} str The string to write to the output
+   * @param {boolean} indented Indent this line? (Defaults to `true`)
    */
-  writeLn(str) {
-    this.writer.write((this.indented ? "\t" : "") + str + "\n");
+  writeLn(str, indented = true) {
+    this.writer.write((indented ? "\t\t" : "") + str + "\n");
   }
 
   /**
@@ -1140,19 +1140,25 @@ class VMWriter {
    * Writes a VM `label` command.
    * @param {string} label The label to write
    */
-  writeLabel(label) {}
+  writeLabel(label) {
+    this.writeLn(`label ${label}`, false);
+  }
 
   /**
    * Writes a VM `goto` command.
    * @param {string} label The label to use
    */
-  writeGoto(label) {}
+  writeGoto(label) {
+    this.writeLn(`goto ${label}`);
+  }
 
   /**
    * Writes a VM `if-goto` command.
    * @param {string} label The label to use
    */
-  writeIf(label) {}
+  writeIf(label) {
+    this.writeLn(`if-goto ${label}`);
+  }
 
   /**
    * Writes a VM `call` command.
@@ -1169,8 +1175,7 @@ class VMWriter {
    * @param {number} nVars The number of variables the function accepts
    */
   writeFunction(name, nVars) {
-    this.writeLn(`function ${name} ${nVars}`);
-    this.indented = true;
+    this.writeLn(`function ${name} ${nVars}`, false);
   }
 
   /**
@@ -1178,7 +1183,6 @@ class VMWriter {
    */
   writeReturn() {
     this.writeLn("return");
-    this.indented = false;
   }
 
   /**
