@@ -172,6 +172,9 @@ class CompilationEngine {
 
     this.symbolTableClass = new SymbolTable();
     this.symbolTableSubroutine = new SymbolTable();
+
+    this.currentSubroutineType = "";
+    // TODO: add this.currentSubroutineName and refactor to not use SymbolTable
   }
 
   /**
@@ -498,20 +501,19 @@ class CompilationEngine {
     // ('constructor' | 'function' | 'method')
 
     const subroutineKeywords = ["CONSTRUCTOR", "FUNCTION", "METHOD"];
-    let subroutineType;
 
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
       subroutineKeywords.includes(this.tokenizer.keyWord())
     ) {
-      subroutineType = this.process("KEYWORD", subroutineKeywords);
+      this.currentSubroutineType = this.process("KEYWORD", subroutineKeywords);
     } else {
       throw new Error(
         `Expected keyword in ${subroutineKeywords}, but found ${this.tokenizer._currentToken()}`,
       );
     }
 
-    if (subroutineType === "method") {
+    if (this.currentSubroutineType === "METHOD") {
       this.symbolTableSubroutine.define("this", this.className, "ARG");
     }
 
@@ -596,6 +598,15 @@ class CompilationEngine {
       this.className + "." + this.symbolTableSubroutine.name,
       this.symbolTableSubroutine.varCount("VAR"),
     );
+
+    if (this.currentSubroutineType === "CONSTRUCTOR") {
+      this.vmWriter.writePush("CONSTANT", this.symbolTableClass.countField);
+      this.vmWriter.writeCall("Memory.alloc", 1);
+      this.vmWriter.writePop("POINTER", 0);
+    } else if (this.currentSubroutineType === "METHOD") {
+      this.vmWriter.writePush("ARGUMENT", 0);
+      this.vmWriter.writePop("POINTER", 0);
+    }
 
     this.compileStatements();
 
@@ -917,19 +928,64 @@ class CompilationEngine {
       (lookaheadVal === "(" || lookaheadVal === ".")
     ) {
       if (lookaheadVal === "(") {
-        this.processIdentifier(false, "SUBROUTINE");
+        const subroutineCalled = this.processIdentifier(false, "SUBROUTINE");
         this.process("SYMBOL", "(");
-        this.compileExpressionList();
+        const nArgs = this.compileExpressionList();
         this.process("SYMBOL", ")");
+
+        this.vmWriter.writePush("POINTER", 0);
+        this.vmWriter.writeCall(this.className + "." + subroutineCalled, nArgs + 1);
       } else if (lookaheadVal === ".") {
-        const classVarName = this.processIdentifier(false); // class name or variable name
+        const classOrVarName = this.processIdentifier(false);
         this.process("SYMBOL", ".");
         const subroutineCalled = this.processIdentifier(false, "SUBROUTINE");
         this.process("SYMBOL", "(");
         const nArgs = this.compileExpressionList();
         this.process("SYMBOL", ")");
 
-        this.vmWriter.writeCall(classVarName + "." + subroutineCalled, nArgs);
+        let classOrVarType;
+        let varIndex;
+        let classOrVarKind = this.symbolTableSubroutine.kindOf(classOrVarName);
+        if (classOrVarKind === "NONE") {
+          classOrVarKind = this.symbolTableClass.kindOf(classOrVarName);
+          if (classOrVarKind === "NONE") {
+            // function or constructor
+            this.vmWriter.writeCall(
+              classOrVarName + "." + subroutineCalled,
+              nArgs,
+            );
+          } else {
+            // class-level object
+            classOrVarType = this.symbolTableClass.typeOf(classOrVarName);
+            varIndex = this.symbolTableClass.indexOf(classOrVarName);
+
+            if (classOrVarKind === "STATIC") {
+              this.vmWriter.writePush("STATIC", varIndex);
+            } else {
+              this.vmWriter.writePush("THIS", varIndex);
+            }
+
+            this.vmWriter.writeCall(
+              classOrVarType + "." + subroutineCalled,
+              nArgs + 1,
+            );
+          }
+        } else {
+          // subroutine-level object
+          classOrVarType = this.symbolTableSubroutine.typeOf(classOrVarName);
+          varIndex = this.symbolTableSubroutine.indexOf(classOrVarName);
+
+          if (classOrVarKind === "ARG") {
+            this.vmWriter.writePush("ARGUMENT", varIndex);
+          } else {
+            this.vmWriter.writePush("LOCAL", varIndex);
+          }
+
+          this.vmWriter.writeCall(
+            classOrVarType + "." + subroutineCalled,
+            nArgs + 1,
+          );
+        }
       }
     } else {
       if (tokenType === "INT_CONST") {
@@ -954,11 +1010,11 @@ class CompilationEngine {
             this.vmWriter.writeArithmetic("NEG");
             break;
           case "FALSE":
+          case "NULL":
             this.vmWriter.writePush("CONSTANT", 0);
             break;
-          case "NULL":
-            break;
           case "THIS":
+            this.vmWriter.writePush("POINTER", 0);
             break;
         }
       } else if (tokenType === "SYMBOL" && this.tokenizer.symbol() === "(") {
