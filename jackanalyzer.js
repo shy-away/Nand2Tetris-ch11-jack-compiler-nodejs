@@ -161,7 +161,7 @@ class CompilationEngine {
     STATIC: "STATIC",
     ARG: "ARGUMENT",
     VAR: "LOCAL",
-  }; // TODO: refactor other switch statements to use this map
+  };
 
   /**
    * Creates a new compilation engine with the given input and output.
@@ -747,20 +747,10 @@ class CompilationEngine {
         variableIndex = this.symbolTableSubroutine.indexOf(variableName);
       }
 
-      switch (variableKind) {
-        case "FIELD":
-          this.vmWriter.writePop("THIS", variableIndex);
-          break;
-        case "STATIC":
-          this.vmWriter.writePop("STATIC", variableIndex);
-          break;
-        case "ARG":
-          this.vmWriter.writePop("ARGUMENT", variableIndex);
-          break;
-        case "VAR":
-          this.vmWriter.writePop("LOCAL", variableIndex);
-          break;
-      }
+      this.vmWriter.writePop(
+        CompilationEngine.kindsSegmentsMap[variableKind],
+        variableIndex,
+      );
     }
 
     this.writeClose("letStatement");
@@ -1122,20 +1112,10 @@ class CompilationEngine {
             variableIndex = this.symbolTableSubroutine.indexOf(variableName);
           }
 
-          switch (variableKind) {
-            case "FIELD":
-              this.vmWriter.writePush("THIS", variableIndex);
-              break;
-            case "STATIC":
-              this.vmWriter.writePush("STATIC", variableIndex);
-              break;
-            case "ARG":
-              this.vmWriter.writePush("ARGUMENT", variableIndex);
-              break;
-            case "VAR":
-              this.vmWriter.writePush("LOCAL", variableIndex);
-              break;
-          }
+          this.vmWriter.writePush(
+            CompilationEngine.kindsSegmentsMap[variableKind],
+            variableIndex,
+          );
         }
       }
     }
