@@ -168,9 +168,18 @@ class CompilationEngine {
     this.writer = createWriteStream(output); // TODO: remove after writing VM commands is complete
     this.vmWriter = new VMWriter(output.slice(0, -4) + ".vm"); // TODO: refactor so that the engine itself is given the correct .vm output file name
     this.indents = [];
+    this.labelIndex = 0;
 
     this.symbolTableClass = new SymbolTable();
     this.symbolTableSubroutine = new SymbolTable();
+  }
+
+  /**
+   * Generate an auto-incrementing label.
+   * @returns A new label to use
+   */
+  getNewLabel() {
+    return `${this.className}_${this.labelIndex++}`;
   }
 
   /**
@@ -393,7 +402,7 @@ class CompilationEngine {
 
     this.process("KEYWORD", "CLASS");
     this.processIdentifier(true, "CLASS");
-    this.vmWriter.writeLn(`// Compiled ${this.className}.jack:`);
+    this.vmWriter.writeLn(`// Compiled ${this.className}.jack:`, false);
 
     this.process("SYMBOL", "{");
 
@@ -533,11 +542,6 @@ class CompilationEngine {
     // console.log(`symbol table for subroutine ${subroutineName}:`);
     // console.log(this.symbolTableSubroutine.table);
 
-    if (returnType === "VOID") {
-      this.vmWriter.writePush("CONSTANT", 0);
-    }
-    this.vmWriter.writeReturn();
-
     this.symbolTableSubroutine.reset();
   }
 
@@ -670,7 +674,7 @@ class CompilationEngine {
 
     this.process("KEYWORD", "LET");
 
-    this.processIdentifier(false);
+    const variableName = this.processIdentifier(false);
 
     if (
       this.tokenizer.tokenType() === "SYMBOL" &&
@@ -689,6 +693,33 @@ class CompilationEngine {
 
     this.process("SYMBOL", ";");
 
+    let variableIndex;
+    let variableKind = this.symbolTableSubroutine.kindOf(variableName);
+    if (variableKind === "NONE") {
+      variableKind = this.symbolTableClass.kindOf(variableName);
+      if (variableKind === "NONE") {
+        throw new Error(`Undeclared variable '${variableName}'`);
+      }
+      variableIndex = this.symbolTableClass.indexOf(variableName);
+    } else {
+      variableIndex = this.symbolTableSubroutine.indexOf(variableName);
+    }
+
+    switch (variableKind) {
+      case "FIELD":
+        this.vmWriter.writePop("THIS", variableIndex);
+        break;
+      case "STATIC":
+        this.vmWriter.writePop("STATIC", variableIndex);
+        break;
+      case "ARG":
+        this.vmWriter.writePop("ARGUMENT", variableIndex);
+        break;
+      case "VAR":
+        this.vmWriter.writePop("LOCAL", variableIndex);
+        break;
+    }
+
     this.writeClose("letStatement");
   }
 
@@ -696,6 +727,9 @@ class CompilationEngine {
    * Compiles an `if` statement, possibly with a trailing `else` clause.
    */
   compileIf() {
+    const label1 = this.getNewLabel();
+    const label2 = this.getNewLabel();
+
     this.writeOpen("ifStatement");
 
     this.process("KEYWORD", "IF");
@@ -706,11 +740,18 @@ class CompilationEngine {
 
     this.process("SYMBOL", ")");
 
+    this.vmWriter.writeArithmetic("NOT");
+    this.vmWriter.writeIf(label1);
+
     this.process("SYMBOL", "{");
 
     this.compileStatements();
 
     this.process("SYMBOL", "}");
+
+    this.vmWriter.writeGoto(label2);
+
+    this.vmWriter.writeLabel(label1);
 
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
@@ -725,6 +766,8 @@ class CompilationEngine {
       this.process("SYMBOL", "}");
     }
 
+    this.vmWriter.writeLabel(label2);
+
     this.writeClose("ifStatement");
   }
 
@@ -732,9 +775,14 @@ class CompilationEngine {
    * Compiles a `while` statement.
    */
   compileWhile() {
+    const label1 = this.getNewLabel();
+    const label2 = this.getNewLabel();
+
     this.writeOpen("whileStatement");
 
     this.process("KEYWORD", "WHILE");
+
+    this.vmWriter.writeLabel(label1);
 
     this.process("SYMBOL", "(");
 
@@ -742,11 +790,17 @@ class CompilationEngine {
 
     this.process("SYMBOL", ")");
 
+    this.vmWriter.writeArithmetic("NOT");
+    this.vmWriter.writeIf(label2);
+
     this.process("SYMBOL", "{");
 
     this.compileStatements();
 
     this.process("SYMBOL", "}");
+
+    this.vmWriter.writeGoto(label1);
+    this.vmWriter.writeLabel(label2);
 
     this.writeClose("whileStatement");
   }
@@ -783,7 +837,10 @@ class CompilationEngine {
       )
     ) {
       this.compileExpression();
+    } else {
+      this.vmWriter.writePush("CONSTANT", 0);
     }
+    this.vmWriter.writeReturn();
 
     this.process("SYMBOL", ";");
 
@@ -886,7 +943,24 @@ class CompilationEngine {
           this.tokenizer.keyWord().toLocaleUpperCase(),
         )
       ) {
-        this.process("KEYWORD", CompilationEngine.keywordConstants);
+        const keywordConstant = this.process(
+          "KEYWORD",
+          CompilationEngine.keywordConstants,
+        );
+
+        switch (keywordConstant) {
+          case "TRUE":
+            this.vmWriter.writePush("CONSTANT", 1);
+            this.vmWriter.writeArithmetic("NEG");
+            break;
+          case "FALSE":
+            this.vmWriter.writePush("CONSTANT", 0);
+            break;
+          case "NULL":
+            break;
+          case "THIS":
+            break;
+        }
       } else if (tokenType === "SYMBOL" && this.tokenizer.symbol() === "(") {
         this.process("SYMBOL", "(");
         this.compileExpression();
@@ -895,10 +969,19 @@ class CompilationEngine {
         tokenType === "SYMBOL" &&
         CompilationEngine.unaryOps.includes(this.tokenizer.symbol())
       ) {
-        this.process("SYMBOL", CompilationEngine.unaryOps);
+        const unaryOp = this.process("SYMBOL", CompilationEngine.unaryOps);
         this.compileTerm();
+
+        switch (unaryOp) {
+          case "-":
+            this.vmWriter.writeArithmetic("NEG");
+            break;
+          case "~":
+            this.vmWriter.writeArithmetic("NOT");
+            break;
+        }
       } else if (tokenType === "IDENTIFIER") {
-        this.processIdentifier(false); // variable name
+        const variableName = this.processIdentifier(false);
 
         if (
           this.tokenizer.tokenType() === "SYMBOL" &&
@@ -907,6 +990,33 @@ class CompilationEngine {
           this.process("SYMBOL", "[");
           this.compileExpression();
           this.process("SYMBOL", "]");
+        } else {
+          let variableIndex;
+          let variableKind = this.symbolTableSubroutine.kindOf(variableName);
+          if (variableKind === "NONE") {
+            variableKind = this.symbolTableClass.kindOf(variableName);
+            if (variableKind === "NONE") {
+              throw new Error(`Undeclared variable '${variableName}'`);
+            }
+            variableIndex = this.symbolTableClass.indexOf(variableName);
+          } else {
+            variableIndex = this.symbolTableSubroutine.indexOf(variableName);
+          }
+
+          switch (variableKind) {
+            case "FIELD":
+              this.vmWriter.writePush("THIS", variableIndex);
+              break;
+            case "STATIC":
+              this.vmWriter.writePush("STATIC", variableIndex);
+              break;
+            case "ARG":
+              this.vmWriter.writePush("ARGUMENT", variableIndex);
+              break;
+            case "VAR":
+              this.vmWriter.writePush("LOCAL", variableIndex);
+              break;
+          }
         }
       }
     }
