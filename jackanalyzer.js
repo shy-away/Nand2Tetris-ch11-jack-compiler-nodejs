@@ -484,32 +484,33 @@ class CompilationEngine {
    * Compiles a complete method, function, or constructor.
    */
   compileSubroutine() {
-    this.symbolTableSubroutine.define("this", this.className, "ARG");
-
     this.writeOpen("subroutineDec");
 
     // ('constructor' | 'function' | 'method')
 
     const subroutineKeywords = ["CONSTRUCTOR", "FUNCTION", "METHOD"];
+    let subroutineType;
 
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
       subroutineKeywords.includes(this.tokenizer.keyWord())
     ) {
-      this.process("KEYWORD", subroutineKeywords);
+      subroutineType = this.process("KEYWORD", subroutineKeywords);
     } else {
       throw new Error(
         `Expected keyword in ${subroutineKeywords}, but found ${this.tokenizer._currentToken()}`,
       );
     }
 
+    let returnType;
+
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
       this.tokenizer.keyWord() === "VOID"
     ) {
-      this.process("KEYWORD", "VOID");
+      returnType = this.process("KEYWORD", "VOID");
     } else {
-      this._processType();
+      returnType = this._processType();
     }
 
     const subroutineName = this.processIdentifier(true, "SUBROUTINE");
@@ -521,12 +522,21 @@ class CompilationEngine {
 
     this.process("SYMBOL", ")");
 
+    if (subroutineType === "method") {
+      this.symbolTableSubroutine.define("this", this.className, "ARG");
+    }
+
     this.compileSubroutineBody();
 
     this.writeClose("subroutineDec");
 
     // console.log(`symbol table for subroutine ${subroutineName}:`);
     // console.log(this.symbolTableSubroutine.table);
+
+    if (returnType === "VOID") {
+      this.vmWriter.writePush("CONSTANT", 0);
+    }
+    this.vmWriter.writeReturn();
 
     this.symbolTableSubroutine.reset();
   }
@@ -751,6 +761,8 @@ class CompilationEngine {
 
     this.compileTerm(false);
 
+    this.vmWriter.writePop("TEMP", 0);
+
     this.process("SYMBOL", ";");
 
     this.writeClose("doStatement");
@@ -792,9 +804,39 @@ class CompilationEngine {
       this.tokenizer.tokenType() === "SYMBOL" &&
       ops.includes(this.tokenizer.symbol())
     ) {
-      this.process("SYMBOL", ops);
+      const op = this.process("SYMBOL", ops);
 
       this.compileTerm();
+
+      switch (op) {
+        case "+":
+          this.vmWriter.writeArithmetic("ADD");
+          break;
+        case "-":
+          this.vmWriter.writeArithmetic("SUB");
+          break;
+        case "*":
+          this.vmWriter.writeCall("Math.multiply", 2);
+          break;
+        case "/":
+          this.vmWriter.writeCall("Math.divide", 2);
+          break;
+        case "&":
+          this.vmWriter.writeArithmetic("AND");
+          break;
+        case "|":
+          this.vmWriter.writeArithmetic("OR");
+          break;
+        case "<":
+          this.vmWriter.writeArithmetic("LT");
+          break;
+        case ">":
+          this.vmWriter.writeArithmetic("GT");
+          break;
+        case "=":
+          this.vmWriter.writeArithmetic("EQ");
+          break;
+      }
     }
 
     this.writeClose("expression");
@@ -823,16 +865,19 @@ class CompilationEngine {
         this.compileExpressionList();
         this.process("SYMBOL", ")");
       } else if (lookaheadVal === ".") {
-        this.processIdentifier(false); // class name or variable name
+        const classVarName = this.processIdentifier(false); // class name or variable name
         this.process("SYMBOL", ".");
-        this.processIdentifier(false, "SUBROUTINE");
+        const subroutineCalled = this.processIdentifier(false, "SUBROUTINE");
         this.process("SYMBOL", "(");
-        this.compileExpressionList();
+        const nArgs = this.compileExpressionList();
         this.process("SYMBOL", ")");
+
+        this.vmWriter.writeCall(classVarName + "." + subroutineCalled, nArgs);
       }
     } else {
       if (tokenType === "INT_CONST") {
-        this.process("INT_CONST");
+        const int = this.process("INT_CONST");
+        this.vmWriter.writePush("CONSTANT", int);
       } else if (tokenType === "STRING_CONST") {
         this.process("STRING_CONST");
       } else if (
@@ -1070,20 +1115,26 @@ class VMWriter {
    * @param {("CONSTANT"|"ARGUMENT"|"LOCAL"|"STATIC"|"THIS"|"THAT"|"POINTER"|"TEMP")} segment The segment to push from
    * @param {number} index The index of the selected segment to push from
    */
-  writePush(segment, index) {}
+  writePush(segment, index) {
+    this.writeLn(`push ${segment.toLocaleLowerCase()} ${index}`);
+  }
 
   /**
    * Writes a VM `pop` command.
    * @param {("CONSTANT"|"ARGUMENT"|"LOCAL"|"STATIC"|"THIS"|"THAT"|"POINTER"|"TEMP")} segment The segment to pop into
    * @param {number} index The index of the selected segment to pop into
    */
-  writePop(segment, index) {}
+  writePop(segment, index) {
+    this.writeLn(`pop ${segment.toLocaleLowerCase()} ${index}`);
+  }
 
   /**
    * Writes a VM arithmetic-logical command.
    * @param {("ADD"|"SUB"|"NEG"|"EQ"|"GT"|"LT"|"AND"|"OR"|"NOT")} command The command to write
    */
-  writeArithmetic(command) {}
+  writeArithmetic(command) {
+    this.writeLn(command.toLocaleLowerCase());
+  }
 
   /**
    * Writes a VM `label` command.
@@ -1108,7 +1159,9 @@ class VMWriter {
    * @param {string} name The name of the function to call (in the form `XXX.yyy`)
    * @param {number} nArgs The number of arguments the function will use
    */
-  writeCall(name, nArgs) {}
+  writeCall(name, nArgs) {
+    this.writeLn(`call ${name} ${nArgs}`);
+  }
 
   /**
    * Writes a VM `function` command.
