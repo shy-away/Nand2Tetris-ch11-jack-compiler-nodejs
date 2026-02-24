@@ -760,8 +760,8 @@ class CompilationEngine {
    * Compiles an `if` statement, possibly with a trailing `else` clause.
    */
   compileIf() {
-    const label1 = this.getNewLabel();
     const label2 = this.getNewLabel();
+    const label1 = this.getNewLabel();
 
     this.writeOpen("ifStatement");
 
@@ -1305,7 +1305,7 @@ class VMWriter {
    * @param {boolean} indented Indent this line? (Defaults to `true`)
    */
   writeLn(str, indented = true) {
-    this.writer.write((indented ? "\t\t" : "") + str + "\n");
+    this.writer.write((indented ? "    " : "") + str + "\n");
   }
 
   /**
