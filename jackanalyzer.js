@@ -502,6 +502,10 @@ class CompilationEngine {
       );
     }
 
+    if (subroutineType === "method") {
+      this.symbolTableSubroutine.define("this", this.className, "ARG");
+    }
+
     let returnType;
 
     if (
@@ -521,10 +525,6 @@ class CompilationEngine {
     this.compileParameterList();
 
     this.process("SYMBOL", ")");
-
-    if (subroutineType === "method") {
-      this.symbolTableSubroutine.define("this", this.className, "ARG");
-    }
 
     this.compileSubroutineBody();
 
