@@ -165,6 +165,7 @@ class CompilationEngine {
   };
   static subroutineKeywords = ["CONSTRUCTOR", "FUNCTION", "METHOD"];
   static statementKeywords = ["LET", "IF", "WHILE", "DO", "RETURN"];
+  static intCharOrBool = ["INT", "CHAR", "BOOLEAN"];
 
   /**
    * Creates a new compilation engine with the given input and output.
@@ -267,53 +268,10 @@ class CompilationEngine {
     }
 
     const currentIdentifier = this.tokenizer.identifier();
-    let index;
 
-    // IF isDeclaration is false:
-    // check if it's already in stSubroutine
-    // if not, check if it's already in stClass
-    // if not, the current identifier must be a subroutine or class (assuming no errors).
-
-    // ELSE (if isDeclaration is true)...
-
-    // IF category is "STATIC" or "FIELD":
-    // check if it's already in stClass
-    // if yes, throw an error. This variable has already been declared.
-    // if not, define it in stClass
-
-    // IF category is "ARG" or "VAR":
-    // check if it's already in stSubroutine
-    // if yes, throw an error. This variable has already been declared.
-    // if not, define it in stSubroutine
-
-    // IF category is "CLASS":
-    // check that this is the same as the name of the file
-    // if not, throw an error. Class name does not match file name
-    // Note: this should only execute once per file, right at the beginning.
-
-    if (!isDeclaration) {
-      const subroutineKind =
-        this.symbolTableSubroutine.kindOf(currentIdentifier);
-
-      if (subroutineKind === "NONE") {
-        const classKind = this.symbolTableClass.kindOf(currentIdentifier);
-
-        if (classKind === "NONE") {
-          // must be a subroutine or class
-          // if it is a subroutine, category will already be "SUBROUTINE", otherwise it will be undefined
-          category = category ?? "CLASS";
-        } else {
-          category = classKind;
-          type = this.symbolTableClass.typeOf(currentIdentifier);
-          index = this.symbolTableClass.indexOf(currentIdentifier);
-        }
-      } else {
-        category = subroutineKind;
-        type = this.symbolTableSubroutine.typeOf(currentIdentifier);
-        index = this.symbolTableSubroutine.indexOf(currentIdentifier);
-      }
-    } else {
+    if (isDeclaration) {
       if (category === "STATIC" || category === "FIELD") {
+        // class-scope variable
         if (this.symbolTableClass.kindOf(currentIdentifier) === category) {
           throw new Error(
             `Variable '${currentIdentifier}' of kind ${category} already previously defined in class scope`,
@@ -321,8 +279,8 @@ class CompilationEngine {
         }
 
         this.symbolTableClass.define(currentIdentifier, type, category);
-        index = this.symbolTableClass.indexOf(currentIdentifier);
       } else if (category === "ARG" || category === "VAR") {
+        // subroutine-scope variable
         if (this.symbolTableSubroutine.kindOf(currentIdentifier) === category) {
           throw new Error(
             `Variable '${currentIdentifier}' of kind ${category} already previously defined in subroutine scope`,
@@ -330,8 +288,9 @@ class CompilationEngine {
         }
 
         this.symbolTableSubroutine.define(currentIdentifier, type, category);
-        index = this.symbolTableSubroutine.indexOf(currentIdentifier);
       } else if (category === "CLASS") {
+        // class -- check if its name is the same as the file name (without ".jack" extension)
+        // Note: this should only execute once per file, right at the beginning.
         if (currentIdentifier !== this.className) {
           throw new Error(
             `Class name '${currentIdentifier}' does not match file name '${this.className}'`,
@@ -343,6 +302,25 @@ class CompilationEngine {
     this.tokenizer.advance();
 
     return currentIdentifier;
+  }
+
+  /**
+   * Helper method for processing/compiling types. (Types aren't non-termials, so they don't get their own `compile` method.)
+   * @returns The type processed.
+   */
+  processType() {
+    if (
+      this.tokenizer.tokenType() === "KEYWORD" &&
+      CompilationEngine.intCharOrBool.includes(this.tokenizer.keyWord())
+    ) {
+      return this.process("KEYWORD", CompilationEngine.intCharOrBool);
+    } else if (this.tokenizer.tokenType() === "IDENTIFIER") {
+      return this.processIdentifier(false, "CLASS");
+    } else {
+      throw new Error(
+        `Expected keyword in ${CompilationEngine.intCharOrBool} or identifier, but found ${this.tokenizer._currentToken()}`,
+      );
+    }
   }
 
   /**
@@ -394,7 +372,7 @@ class CompilationEngine {
       );
     }
 
-    const type = this._processType();
+    const type = this.processType();
 
     this.processIdentifier(true, category, type);
 
@@ -407,27 +385,6 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", ";");
-  }
-
-  /**
-   * Helper method for processing/compiling types. (Types aren't non-termials, so they don't get their own `compile` method.)
-   * @returns The type processed.
-   */
-  _processType() {
-    const intCharOrBool = ["INT", "CHAR", "BOOLEAN"];
-
-    if (
-      this.tokenizer.tokenType() === "KEYWORD" &&
-      intCharOrBool.includes(this.tokenizer.keyWord())
-    ) {
-      return this.process("KEYWORD", intCharOrBool);
-    } else if (this.tokenizer.tokenType() === "IDENTIFIER") {
-      return this.processIdentifier(false, "CLASS");
-    } else {
-      throw new Error(
-        `Expected keyword in ${intCharOrBool} or identifier, but found ${this.tokenizer._currentToken()}`,
-      );
-    }
   }
 
   /**
@@ -460,7 +417,7 @@ class CompilationEngine {
     ) {
       returnType = this.process("KEYWORD", "VOID");
     } else {
-      returnType = this._processType();
+      returnType = this.processType();
     }
 
     const subroutineName = this.processIdentifier(true, "SUBROUTINE");
@@ -484,14 +441,12 @@ class CompilationEngine {
    * Compiles a (possibly empty) parameter list. Does not handle the enclosing parentheses tokens `(` and `)`.
    */
   compileParameterList() {
-    const intCharOrBool = ["INT", "CHAR", "BOOLEAN"];
-
     if (
       (this.tokenizer.tokenType() === "KEYWORD" &&
-        intCharOrBool.includes(this.tokenizer.keyWord())) ||
+        CompilationEngine.intCharOrBool.includes(this.tokenizer.keyWord())) ||
       this.tokenizer.tokenType() === "IDENTIFIER"
     ) {
-      let type = this._processType();
+      let type = this.processType();
 
       this.processIdentifier(true, "ARG", type);
 
@@ -501,7 +456,7 @@ class CompilationEngine {
       ) {
         this.process("SYMBOL", ",");
 
-        type = this._processType();
+        type = this.processType();
 
         this.processIdentifier(true, "ARG", type);
       }
@@ -546,7 +501,7 @@ class CompilationEngine {
   compileVarDec() {
     this.process("KEYWORD", "VAR");
 
-    let type = this._processType();
+    let type = this.processType();
 
     this.processIdentifier(true, "VAR", type);
 
