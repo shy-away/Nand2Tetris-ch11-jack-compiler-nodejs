@@ -154,6 +154,7 @@ class JackTokenizer {
  */
 class CompilationEngine {
   static keywordConstants = ["TRUE", "FALSE", "NULL", "THIS"];
+  static ops = ["+", "-", "*", "/", "&", "|", "<", ">", "="];
   static unaryOps = ["-", "~"];
   static variableKinds = ["FIELD", "STATIC", "ARG", "VAR"];
   static kindsSegmentsMap = {
@@ -162,6 +163,8 @@ class CompilationEngine {
     ARG: "ARGUMENT",
     VAR: "LOCAL",
   };
+  static subroutineKeywords = ["CONSTRUCTOR", "FUNCTION", "METHOD"];
+  static statementKeywords = ["LET", "IF", "WHILE", "DO", "RETURN"];
 
   /**
    * Creates a new compilation engine with the given input and output.
@@ -171,9 +174,7 @@ class CompilationEngine {
   constructor(input, output) {
     this.tokenizer = new JackTokenizer(input);
     this.className = path.basename(input, ".jack");
-    this.writer = createWriteStream(output); // TODO: remove after writing VM commands is complete
-    this.vmWriter = new VMWriter(output.slice(0, -4) + ".vm"); // TODO: refactor so that the engine itself is given the correct .vm output file name
-    this.indents = [];
+    this.vmWriter = new VMWriter(output);
     this.labelIndex = 0;
 
     this.symbolTableClass = new SymbolTable();
@@ -189,32 +190,6 @@ class CompilationEngine {
    */
   getNewLabel() {
     return `${this.className}_${this.labelIndex++}`;
-  }
-
-  /**
-   * Write to the output with proper indentation. Automatically handles newlines.
-   * @param {string} str The string to write
-   */
-  writeWithIndents(str) {
-    this.writer.write(this.indents.join("") + str + "\n");
-  }
-
-  /**
-   * Write an opening tag to the output. Adds a layer of indentation.
-   * @param {string} tagName The name of the tag, without any symbols (e.g. tagName of "class" writes `<class>`)
-   */
-  writeOpen(tagName) {
-    this.writeWithIndents(`<${tagName}>`);
-    this.indents.push("  ");
-  }
-
-  /**
-   * Write a closing tag to the output. Removes a layer of indentation.
-   * @param {string} tagName The name of the tag, without any symbols (e.g. tagName of "class" writes `</class>`)
-   */
-  writeClose(tagName) {
-    this.indents.pop();
-    this.writeWithIndents(`</${tagName}>`);
   }
 
   /**
@@ -249,28 +224,14 @@ class CompilationEngine {
             `Expected keyword in ${expectedVals} but found '${val}'`,
           );
         }
-
-        this.writeWithIndents(
-          `<keyword> ${val.toLocaleLowerCase()} </keyword>`,
-        );
         break;
-
-      // case "IDENTIFIER":
-      //   this.writeWithIndents(
-      //     `<identifier> ${this.tokenizer.identifier()} </identifier>`,
-      //   );
-      //   break;
 
       case "INT_CONST":
         val = this.tokenizer.intVal();
-
-        this.writeWithIndents(`<integerConstant> ${val} </integerConstant>`);
         break;
 
       case "STRING_CONST":
         val = this.tokenizer.stringVal();
-
-        this.writeWithIndents(`<stringConstant> ${val} </stringConstant>`);
         break;
 
       case "SYMBOL":
@@ -281,8 +242,6 @@ class CompilationEngine {
             `Expected symbol in ${expectedVals} but found '${val}'`,
           );
         }
-
-        this.writeWithIndents(`<symbol> ${xmlSymbolFilter(val)} </symbol>`);
         break;
     }
 
@@ -309,8 +268,6 @@ class CompilationEngine {
 
     const currentIdentifier = this.tokenizer.identifier();
     let index;
-
-    this.writeOpen("identifierInfo");
 
     // IF isDeclaration is false:
     // check if it's already in stSubroutine
@@ -383,21 +340,6 @@ class CompilationEngine {
       }
     }
 
-    this.writeWithIndents(
-      `<identifierName> ${currentIdentifier} </identifierName>`,
-    );
-    this.writeWithIndents(
-      `<identifierCategory> ${category} </identifierCategory>`,
-    );
-    if (CompilationEngine.variableKinds.includes(category)) {
-      this.writeWithIndents(`<identifierIndex> ${index} </identifierIndex>`);
-    }
-    this.writeWithIndents(
-      `<identifierUsage> ${isDeclaration ? "declaring" : "using"} </identifierUsage>`,
-    );
-
-    this.writeClose("identifierInfo");
-
     this.tokenizer.advance();
 
     return currentIdentifier;
@@ -407,8 +349,6 @@ class CompilationEngine {
    * Compiles a complete class.
    */
   compileClass() {
-    this.writeOpen("class");
-
     this.process("KEYWORD", "CLASS");
     this.processIdentifier(true, "CLASS");
     this.vmWriter.writeLn(`// Compiled ${this.className}.jack:`, false);
@@ -433,22 +373,16 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", "}");
-
-    this.writeClose("class");
   }
 
   /**
    * Compiles a static variable declaration, or a field declaration.
    */
   compileClassVarDec() {
-    this.writeOpen("classVarDec");
-
     // ('static' | 'field')
-
     const staticOrField = ["STATIC", "FIELD"];
 
     let category;
-
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
       staticOrField.includes(this.tokenizer.keyWord())
@@ -473,8 +407,6 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", ";");
-
-    this.writeClose("classVarDec");
   }
 
   /**
@@ -502,20 +434,18 @@ class CompilationEngine {
    * Compiles a complete method, function, or constructor.
    */
   compileSubroutine() {
-    this.writeOpen("subroutineDec");
-
     // ('constructor' | 'function' | 'method')
-
-    const subroutineKeywords = ["CONSTRUCTOR", "FUNCTION", "METHOD"];
-
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
-      subroutineKeywords.includes(this.tokenizer.keyWord())
+      CompilationEngine.subroutineKeywords.includes(this.tokenizer.keyWord())
     ) {
-      this.currentSubroutineType = this.process("KEYWORD", subroutineKeywords);
+      this.currentSubroutineType = this.process(
+        "KEYWORD",
+        CompilationEngine.subroutineKeywords,
+      );
     } else {
       throw new Error(
-        `Expected keyword in ${subroutineKeywords}, but found ${this.tokenizer._currentToken()}`,
+        `Expected keyword in ${CompilationEngine.subroutineKeywords}, but found ${this.tokenizer._currentToken()}`,
       );
     }
 
@@ -524,7 +454,6 @@ class CompilationEngine {
     }
 
     let returnType;
-
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
       this.tokenizer.keyWord() === "VOID"
@@ -545,8 +474,6 @@ class CompilationEngine {
 
     this.compileSubroutineBody();
 
-    this.writeClose("subroutineDec");
-
     // console.log(`symbol table for subroutine ${subroutineName}:`);
     // console.log(this.symbolTableSubroutine.table);
 
@@ -557,8 +484,6 @@ class CompilationEngine {
    * Compiles a (possibly empty) parameter list. Does not handle the enclosing parentheses tokens `(` and `)`.
    */
   compileParameterList() {
-    this.writeOpen("parameterList");
-
     const intCharOrBool = ["INT", "CHAR", "BOOLEAN"];
 
     if (
@@ -581,16 +506,12 @@ class CompilationEngine {
         this.processIdentifier(true, "ARG", type);
       }
     }
-
-    this.writeClose("parameterList");
   }
 
   /**
    * Compiles a subroutine's body.
    */
   compileSubroutineBody() {
-    this.writeOpen("subroutineBody");
-
     this.process("SYMBOL", "{");
 
     while (
@@ -617,16 +538,12 @@ class CompilationEngine {
     this.compileStatements();
 
     this.process("SYMBOL", "}");
-
-    this.writeClose("subroutineBody");
   }
 
   /**
    * Compiles a `var` declaration.
    */
   compileVarDec() {
-    this.writeOpen("varDec");
-
     this.process("KEYWORD", "VAR");
 
     let type = this._processType();
@@ -643,21 +560,15 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", ";");
-
-    this.writeClose("varDec");
   }
 
   /**
    * Compiles a sequence of statements. Does not handle the enclosing curly brace tokens `{` and `}`.
    */
   compileStatements() {
-    this.writeOpen("statements");
-
-    const statementKeywords = ["LET", "IF", "WHILE", "DO", "RETURN"];
-
     while (
       this.tokenizer.tokenType() === "KEYWORD" &&
-      statementKeywords.includes(this.tokenizer.keyWord())
+      CompilationEngine.statementKeywords.includes(this.tokenizer.keyWord())
     ) {
       const currentStatement = this.tokenizer.keyWord();
 
@@ -679,8 +590,6 @@ class CompilationEngine {
           break;
       }
     }
-
-    this.writeClose("statements");
   }
 
   /**
@@ -688,8 +597,6 @@ class CompilationEngine {
    */
   compileLet() {
     let isArray = false;
-
-    this.writeOpen("letStatement");
 
     this.process("KEYWORD", "LET");
 
@@ -752,8 +659,6 @@ class CompilationEngine {
         variableIndex,
       );
     }
-
-    this.writeClose("letStatement");
   }
 
   /**
@@ -763,23 +668,17 @@ class CompilationEngine {
     const label2 = this.getNewLabel();
     const label1 = this.getNewLabel();
 
-    this.writeOpen("ifStatement");
-
     this.process("KEYWORD", "IF");
-
     this.process("SYMBOL", "(");
-
     this.compileExpression();
-
     this.process("SYMBOL", ")");
 
     this.vmWriter.writeArithmetic("NOT");
+
     this.vmWriter.writeIf(label1);
 
     this.process("SYMBOL", "{");
-
     this.compileStatements();
-
     this.process("SYMBOL", "}");
 
     this.vmWriter.writeGoto(label2);
@@ -791,17 +690,12 @@ class CompilationEngine {
       this.tokenizer.keyWord() === "ELSE"
     ) {
       this.process("KEYWORD", "ELSE");
-
       this.process("SYMBOL", "{");
-
       this.compileStatements();
-
       this.process("SYMBOL", "}");
     }
 
     this.vmWriter.writeLabel(label2);
-
-    this.writeClose("ifStatement");
   }
 
   /**
@@ -811,56 +705,40 @@ class CompilationEngine {
     const label1 = this.getNewLabel();
     const label2 = this.getNewLabel();
 
-    this.writeOpen("whileStatement");
-
     this.process("KEYWORD", "WHILE");
-
     this.vmWriter.writeLabel(label1);
 
     this.process("SYMBOL", "(");
-
     this.compileExpression();
-
     this.process("SYMBOL", ")");
 
     this.vmWriter.writeArithmetic("NOT");
     this.vmWriter.writeIf(label2);
 
     this.process("SYMBOL", "{");
-
     this.compileStatements();
-
     this.process("SYMBOL", "}");
 
     this.vmWriter.writeGoto(label1);
     this.vmWriter.writeLabel(label2);
-
-    this.writeClose("whileStatement");
   }
 
   /**
    * Compiles a `do` statement.
    */
   compileDo() {
-    this.writeOpen("doStatement");
-
     this.process("KEYWORD", "DO");
-
-    this.compileTerm(false);
+    this.compileTerm();
 
     this.vmWriter.writePop("TEMP", 0);
 
     this.process("SYMBOL", ";");
-
-    this.writeClose("doStatement");
   }
 
   /**
    * Compiles a `return` statement.
    */
   compileReturn() {
-    this.writeOpen("returnStatement");
-
     this.process("KEYWORD", "RETURN");
 
     if (
@@ -876,25 +754,19 @@ class CompilationEngine {
     this.vmWriter.writeReturn();
 
     this.process("SYMBOL", ";");
-
-    this.writeClose("returnStatement");
   }
 
   /**
    * Compiles an expression.
    */
   compileExpression() {
-    this.writeOpen("expression");
-
-    const ops = ["+", "-", "*", "/", "&", "|", "<", ">", "="];
-
     this.compileTerm();
 
     while (
       this.tokenizer.tokenType() === "SYMBOL" &&
-      ops.includes(this.tokenizer.symbol())
+      CompilationEngine.ops.includes(this.tokenizer.symbol())
     ) {
-      const op = this.process("SYMBOL", ops);
+      const op = this.process("SYMBOL", CompilationEngine.ops);
 
       this.compileTerm();
 
@@ -928,28 +800,23 @@ class CompilationEngine {
           break;
       }
     }
-
-    this.writeClose("expression");
   }
 
   /**
    * Compiles a term.
    */
-  compileTerm(needsTags = true) {
+  compileTerm() {
     const [lookaheadType, lookaheadVal] = this.tokenizer.lookahead(1);
-
     const tokenType = this.tokenizer.tokenType();
-
-    if (needsTags) {
-      this.writeOpen("term");
-    }
 
     if (
       tokenType === "IDENTIFIER" &&
       lookaheadType === "SYMBOL" &&
       (lookaheadVal === "(" || lookaheadVal === ".")
     ) {
+      // subroutine
       if (lookaheadVal === "(") {
+        // ...called on this
         this.vmWriter.writePush("POINTER", 0);
 
         const subroutineCalled = this.processIdentifier(false, "SUBROUTINE");
@@ -962,6 +829,7 @@ class CompilationEngine {
           nArgs + 1,
         );
       } else if (lookaheadVal === ".") {
+        // ...called on class or variable
         let isVariable = true;
 
         const classOrVarName = this.processIdentifier(false);
@@ -975,7 +843,7 @@ class CompilationEngine {
             // function or constructor
             isVariable = false;
           } else {
-            // class-level object
+            // method of class-level object
             varType = this.symbolTableClass.typeOf(classOrVarName);
             varIndex = this.symbolTableClass.indexOf(classOrVarName);
 
@@ -985,7 +853,7 @@ class CompilationEngine {
             );
           }
         } else {
-          // subroutine-level object
+          // method of subroutine-level object
           varType = this.symbolTableSubroutine.typeOf(classOrVarName);
           varIndex = this.symbolTableSubroutine.indexOf(classOrVarName);
 
@@ -1001,20 +869,21 @@ class CompilationEngine {
         const nArgs = this.compileExpressionList();
         this.process("SYMBOL", ")");
 
-        isVariable ?
-        this.vmWriter.writeCall(
-          varType + "." + subroutineCalled,
-          nArgs + 1,
-        ) : this.vmWriter.writeCall(
-          classOrVarName + "." + subroutineCalled,
-          nArgs,
-        )
+        isVariable
+          ? this.vmWriter.writeCall(varType + "." + subroutineCalled, nArgs + 1)
+          : this.vmWriter.writeCall(
+              classOrVarName + "." + subroutineCalled,
+              nArgs,
+            );
       }
     } else {
+      // not a subroutine call
       if (tokenType === "INT_CONST") {
+        // integer
         const int = this.process("INT_CONST");
         this.vmWriter.writePush("CONSTANT", int);
       } else if (tokenType === "STRING_CONST") {
+        // string
         const string = this.process("STRING_CONST");
         this.vmWriter.writePush("CONSTANT", string.length);
         this.vmWriter.writeCall("String.new", 1);
@@ -1029,6 +898,7 @@ class CompilationEngine {
           this.tokenizer.keyWord().toLocaleUpperCase(),
         )
       ) {
+        // keyword constant
         const keywordConstant = this.process(
           "KEYWORD",
           CompilationEngine.keywordConstants,
@@ -1048,6 +918,7 @@ class CompilationEngine {
             break;
         }
       } else if (tokenType === "SYMBOL" && this.tokenizer.symbol() === "(") {
+        // another expression in parentheses
         this.process("SYMBOL", "(");
         this.compileExpression();
         this.process("SYMBOL", ")");
@@ -1055,6 +926,7 @@ class CompilationEngine {
         tokenType === "SYMBOL" &&
         CompilationEngine.unaryOps.includes(this.tokenizer.symbol())
       ) {
+        // unary operation and another term
         const unaryOp = this.process("SYMBOL", CompilationEngine.unaryOps);
         this.compileTerm();
 
@@ -1067,12 +939,14 @@ class CompilationEngine {
             break;
         }
       } else if (tokenType === "IDENTIFIER") {
+        // identifier
         const variableName = this.processIdentifier(false);
 
         if (
           this.tokenizer.tokenType() === "SYMBOL" &&
           this.tokenizer.symbol() === "["
         ) {
+          // array access
           let arrVarIndex;
           let arrVarKind = this.symbolTableSubroutine.kindOf(variableName);
           if (arrVarKind === "NONE") {
@@ -1098,6 +972,7 @@ class CompilationEngine {
           this.vmWriter.writePop("POINTER", 1);
           this.vmWriter.writePush("THAT", 0);
         } else {
+          // non-array variable
           let variableIndex;
           let variableKind = this.symbolTableSubroutine.kindOf(variableName);
           if (variableKind === "NONE") {
@@ -1117,10 +992,6 @@ class CompilationEngine {
         }
       }
     }
-
-    if (needsTags) {
-      this.writeClose("term");
-    }
   }
 
   /**
@@ -1128,8 +999,6 @@ class CompilationEngine {
    * @returns An integer representing the number of expressions in the list.
    */
   compileExpressionList() {
-    this.writeOpen("expressionList");
-
     let count = 0;
 
     const tokenType = this.tokenizer.tokenType();
@@ -1162,16 +1031,13 @@ class CompilationEngine {
       }
     }
 
-    this.writeClose("expressionList");
-
     return count;
   }
 
   /**
-   * Closes the write stream.
+   * Closes the internal VMWriter's write stream.
    */
   close() {
-    this.writer.close();
     this.vmWriter.close();
   }
 }
@@ -1415,7 +1281,7 @@ if (isDir) {
 }
 
 for (const jackFile of jackFiles) {
-  let outputFile = path.basename(jackFile, ".jack") + ".xml"; // TODO: once all VM translation is done, make output .vm and refactor CompilationEngine
+  let outputFile = path.basename(jackFile, ".jack") + ".vm";
   outputFile = path.join(
     isDir ? inputPath : path.dirname(inputPath),
     outputFile,
@@ -1431,23 +1297,4 @@ for (const jackFile of jackFiles) {
   // console.log(engine.symbolTableClass.table);
 
   engine.close();
-}
-
-/**
- * Helper function for converting tokens to valid XML.
- * @param {string} symbol The symbol to be potentially mapped to correct XML
- * @returns A symbol guaranteed to work in XML
- */
-function xmlSymbolFilter(symbol) {
-  const xmlSymbolsTransform = {
-    ">": "&gt;",
-    "<": "&lt;",
-    "&": "&amp;",
-    '"': "&quot;",
-  };
-  if (xmlSymbolsTransform.hasOwnProperty(symbol)) {
-    return xmlSymbolsTransform[symbol];
-  }
-
-  return symbol;
 }
