@@ -174,7 +174,7 @@ class CompilationEngine {
     this.symbolTableSubroutine = new SymbolTable();
 
     this.currentSubroutineType = "";
-    // TODO: add this.currentSubroutineName and refactor to not use SymbolTable
+    this.currentSubroutineName = "";
   }
 
   /**
@@ -529,7 +529,7 @@ class CompilationEngine {
     }
 
     const subroutineName = this.processIdentifier(true, "SUBROUTINE");
-    this.symbolTableSubroutine.setName(subroutineName);
+    this.currentSubroutineName = subroutineName;
 
     this.process("SYMBOL", "(");
 
@@ -595,7 +595,7 @@ class CompilationEngine {
     }
 
     this.vmWriter.writeFunction(
-      this.className + "." + this.symbolTableSubroutine.name,
+      this.className + "." + this.currentSubroutineName,
       this.symbolTableSubroutine.varCount("VAR"),
     );
 
@@ -1141,11 +1141,9 @@ class CompilationEngine {
 class SymbolTable {
   /**
    * Create a new symbol table.
-   * @param {string} name The name associated with the table
    */
-  constructor(name = "") {
+  constructor() {
     this.reset();
-    this.setName(name);
   }
 
   /**
@@ -1157,15 +1155,6 @@ class SymbolTable {
     this.countField = 0;
     this.countArg = 0;
     this.countVar = 0;
-    this.setName("");
-  }
-
-  /**
-   * Set the name of the table.
-   * @param {string} name The new name to be associated with the table
-   */
-  setName(name) {
-    this.name = name;
   }
 
   /**
