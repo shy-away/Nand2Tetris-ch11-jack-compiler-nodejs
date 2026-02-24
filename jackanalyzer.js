@@ -950,67 +950,65 @@ class CompilationEngine {
       (lookaheadVal === "(" || lookaheadVal === ".")
     ) {
       if (lookaheadVal === "(") {
+        this.vmWriter.writePush("POINTER", 0);
+
         const subroutineCalled = this.processIdentifier(false, "SUBROUTINE");
         this.process("SYMBOL", "(");
         const nArgs = this.compileExpressionList();
         this.process("SYMBOL", ")");
 
-        this.vmWriter.writePush("POINTER", 0);
         this.vmWriter.writeCall(
           this.className + "." + subroutineCalled,
           nArgs + 1,
         );
       } else if (lookaheadVal === ".") {
-        const classOrVarName = this.processIdentifier(false);
-        this.process("SYMBOL", ".");
-        const subroutineCalled = this.processIdentifier(false, "SUBROUTINE");
-        this.process("SYMBOL", "(");
-        const nArgs = this.compileExpressionList();
-        this.process("SYMBOL", ")");
+        let isVariable = true;
 
-        let classOrVarType;
+        const classOrVarName = this.processIdentifier(false);
+
+        let varType;
         let varIndex;
         let classOrVarKind = this.symbolTableSubroutine.kindOf(classOrVarName);
         if (classOrVarKind === "NONE") {
           classOrVarKind = this.symbolTableClass.kindOf(classOrVarName);
           if (classOrVarKind === "NONE") {
             // function or constructor
-            this.vmWriter.writeCall(
-              classOrVarName + "." + subroutineCalled,
-              nArgs,
-            );
+            isVariable = false;
           } else {
             // class-level object
-            classOrVarType = this.symbolTableClass.typeOf(classOrVarName);
+            varType = this.symbolTableClass.typeOf(classOrVarName);
             varIndex = this.symbolTableClass.indexOf(classOrVarName);
 
-            if (classOrVarKind === "STATIC") {
-              this.vmWriter.writePush("STATIC", varIndex);
-            } else {
-              this.vmWriter.writePush("THIS", varIndex);
-            }
-
-            this.vmWriter.writeCall(
-              classOrVarType + "." + subroutineCalled,
-              nArgs + 1,
+            this.vmWriter.writePush(
+              CompilationEngine.kindsSegmentsMap[classOrVarKind],
+              varIndex,
             );
           }
         } else {
           // subroutine-level object
-          classOrVarType = this.symbolTableSubroutine.typeOf(classOrVarName);
+          varType = this.symbolTableSubroutine.typeOf(classOrVarName);
           varIndex = this.symbolTableSubroutine.indexOf(classOrVarName);
 
-          if (classOrVarKind === "ARG") {
-            this.vmWriter.writePush("ARGUMENT", varIndex);
-          } else {
-            this.vmWriter.writePush("LOCAL", varIndex);
-          }
-
-          this.vmWriter.writeCall(
-            classOrVarType + "." + subroutineCalled,
-            nArgs + 1,
+          this.vmWriter.writePush(
+            CompilationEngine.kindsSegmentsMap[classOrVarKind],
+            varIndex,
           );
         }
+
+        this.process("SYMBOL", ".");
+        const subroutineCalled = this.processIdentifier(false, "SUBROUTINE");
+        this.process("SYMBOL", "(");
+        const nArgs = this.compileExpressionList();
+        this.process("SYMBOL", ")");
+
+        isVariable ?
+        this.vmWriter.writeCall(
+          varType + "." + subroutineCalled,
+          nArgs + 1,
+        ) : this.vmWriter.writeCall(
+          classOrVarName + "." + subroutineCalled,
+          nArgs,
+        )
       }
     } else {
       if (tokenType === "INT_CONST") {
