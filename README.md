@@ -26,7 +26,7 @@ The output files, `Main.vm`, `Foo.vm`, and `Bar.vm`, would be located in the `./
 
 ## Limitations
 
-While this compiler will catch most syntax errors, that is not what it is designed to do. It assumes the supplied Jack code is more or less error-free, although it does allow for leading/trailing space, tabs, and comments, including end-of-line comments `//` and block comments `/* */`.
+While this compiler will catch most syntax errors, that is not what it is designed to do. It assumes the supplied Jack code is more or less error-free, although it does allow for leading/trailing space, tabs, and comments, including end-of-line comments `//`, block comments `/* */`, and API comments `/** */`.
 
 This compiler was developed on WSL 2 running Ubuntu 24.04.3 LTS with Node 22.21.1 installed. I can't guarantee that it will work for other setups; notably some path logic may break for Windows machines.
 
