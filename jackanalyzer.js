@@ -482,7 +482,10 @@ class CompilationEngine {
     );
 
     if (this.currentSubroutineType === "CONSTRUCTOR") {
-      this.vmWriter.writePush("CONSTANT", this.symbolTableClass.countField);
+      this.vmWriter.writePush(
+        "CONSTANT",
+        this.symbolTableClass.varCount("FIELD"),
+      );
       this.vmWriter.writeCall("Memory.alloc", 1);
       this.vmWriter.writePop("POINTER", 0);
     } else if (this.currentSubroutineType === "METHOD") {
