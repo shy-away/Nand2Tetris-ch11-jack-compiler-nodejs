@@ -8,6 +8,11 @@ const {
 const path = require("node:path");
 
 /**
+ * @typedef {"STATIC"|"FIELD"|"ARG"|"VAR"} Kind
+ * @typedef {"KEYWORD" | "SYMBOL" | "IDENTIFIER" | "INT_CONST" | "STRING_CONST"} TokenType
+ */
+
+/**
  * Tokenizes Jack files. Ignores whitespace and supports single line, multi-line, and API comments.
  */
 class JackTokenizer {
@@ -43,7 +48,7 @@ class JackTokenizer {
 
   /**
    * Does the tokenizer have more tokens it can advance to?
-   * @returns Boolean indicating whether there are more tokens.
+   * @returns {boolean} Boolean indicating whether there are more tokens.
    */
   hasMoreTokens() {
     return this._tokens[this.currentTokenIndex + 1] !== undefined;
@@ -59,7 +64,7 @@ class JackTokenizer {
   /**
    * Lookahead n places.
    * @param {number} n The number of elements to lookahead
-   * @returns An array [tokenType, tokenValue]
+   * @returns {[TokenType, string]} An array [tokenType, tokenValue]
    */
   lookahead(n) {
     this.currentTokenIndex += n;
@@ -73,8 +78,8 @@ class JackTokenizer {
   }
 
   /**
-   * Private helper method to get the current token.
-   * @returns string of the current token (as parsed by the constructor).
+   * Helper method to get the current token.
+   * @returns {string} The current token
    */
   _currentToken() {
     return this._tokens[this.currentTokenIndex];
@@ -82,7 +87,7 @@ class JackTokenizer {
 
   /**
    * What type of token is the tokenizer currently on?
-   * @returns A string describing the token type. Possible values: `"KEYWORD"`, `"SYMBOL"`, `"IDENTIFIER"`, `"INT_CONST"`, `"STRING_CONST"`
+   * @returns {TokenType} The token type
    */
   tokenType() {
     const currentToken = this._currentToken();
@@ -104,7 +109,7 @@ class JackTokenizer {
 
   /**
    * Get the current keyword. Should only be used when tokenType() is KEYWORD.
-   * @returns The current keyword, as an all-uppercase string constant.
+   * @returns {string} The current keyword, as an all-uppercase string constant.
    */
   keyWord() {
     return this._currentToken().toLocaleUpperCase();
@@ -112,7 +117,7 @@ class JackTokenizer {
 
   /**
    * Get the current symbol. Should only be used when tokenType() is SYMBOL.
-   * @returns The symbol that is the current token.
+   * @returns {string} The symbol that is the current token.
    */
   symbol() {
     return this._currentToken();
@@ -120,7 +125,7 @@ class JackTokenizer {
 
   /**
    * Get the current identifier. Should only be used when tokenType() is IDENTIFIER.
-   * @returns The identifier that is the current token.
+   * @returns {string} The identifier that is the current token.
    */
   identifier() {
     return this._currentToken();
@@ -128,7 +133,7 @@ class JackTokenizer {
 
   /**
    * Get the current integer. (Validates 0 <= int <= 32767.) Should only be used when tokenType() is INT_CONST.
-   * @returns The integer that is the current token, as a number.
+   * @returns {number} The integer that is the current token, as a number.
    */
   intVal() {
     const intToken = parseInt(this._currentToken());
@@ -142,7 +147,7 @@ class JackTokenizer {
 
   /**
    * Get the current string. Should only be used when tokenType() is STRING_CONST.
-   * @returns The string that is the current token, without double quotes or newlines.
+   * @returns {string} The string that is the current token, without double quotes or newlines.
    */
   stringVal() {
     return this._currentToken().slice(1, -1).replace(/\n/g, "");
@@ -150,13 +155,14 @@ class JackTokenizer {
 }
 
 /**
- * Compile tokenized input.
+ * Compile Jack programs using recursive descent.
  */
 class CompilationEngine {
   static keywordConstants = ["TRUE", "FALSE", "NULL", "THIS"];
   static ops = ["+", "-", "*", "/", "&", "|", "<", ">", "="];
   static unaryOps = ["-", "~"];
   static variableKinds = ["FIELD", "STATIC", "ARG", "VAR"];
+  static staticOrField = ["STATIC", "FIELD"];
   static kindsSegmentsMap = {
     FIELD: "THIS",
     STATIC: "STATIC",
@@ -187,7 +193,7 @@ class CompilationEngine {
 
   /**
    * Generate an auto-incrementing label.
-   * @returns A new label to use
+   * @returns {string} A new label to use
    */
   getNewLabel() {
     return `${this.className}_${this.labelIndex++}`;
@@ -197,7 +203,7 @@ class CompilationEngine {
    * Process the current token, given an expected token type and optional value type(s) for keywords and symbols. Advances the tokenizer.
    * @param {string} expectedType The token type expected
    * @param {string | Array<string>} expectedVals The value type(s) expected (defaults to `null`)
-   * @returns The current token
+   * @returns {string | number} The current token
    */
   process(expectedType, expectedVals = null) {
     // console.log(this.tokenizer.tokenType(), this.tokenizer._currentToken());
@@ -256,7 +262,7 @@ class CompilationEngine {
    * @param {boolean} isDeclaration Context flag indicating whether the identifier is being declared or simply used
    * @param {("STATIC"|"FIELD"|"ARG"|"VAR"|"CLASS"|"SUBROUTINE")} category The category of the identifier. Must be defined if isDeclaration is true OR if category is "CLASS" or "SUBROUTINE".
    * @param {string} type The type of the identifier. Must be defined if isDeclaration is true AND category is "STATIC", "FIELD", "ARG", or "VAR".
-   * @returns The current identifier token
+   * @returns {string} The current identifier token
    */
   processIdentifier(isDeclaration, category = undefined, type = undefined) {
     // console.log("IDENTIFIER", this.tokenizer._currentToken());
@@ -306,7 +312,7 @@ class CompilationEngine {
 
   /**
    * Helper method for processing/compiling types. (Types aren't non-termials, so they don't get their own `compile` method.)
-   * @returns The type processed.
+   * @returns {string} The type processed.
    */
   processType() {
     if (
@@ -321,6 +327,37 @@ class CompilationEngine {
         `Expected keyword in ${CompilationEngine.intCharOrBool} or identifier, but found ${this.tokenizer._currentToken()}`,
       );
     }
+  }
+
+  /**
+   * Search the symbol tables for an identifier's name.
+   * @param {string} name The name to search
+   * @returns {[boolean, Kind | "NONE", string | null, number | null]} An array with four elements describing:
+   * | Index | Description |
+   * | :- | :- |
+   * | 0 | Whether the name was found |
+   * | 1 | The kind/category (or `"NONE"` if not found) |
+   * | 2 | The type (or `null` if not found) |
+   * | 3 | The index (or `null` if not found) |
+   */
+  search(name) {
+    let found = true;
+    let index = null;
+    let type = null;
+    let kind = this.symbolTableSubroutine.kindOf(name);
+    if (kind === "NONE") {
+      kind = this.symbolTableClass.kindOf(name);
+      if (kind === "NONE") {
+        found = false;
+      }
+      index = this.symbolTableClass.indexOf(name);
+      type = this.symbolTableClass.typeOf(name);
+    } else {
+      index = this.symbolTableSubroutine.indexOf(name);
+      type = this.symbolTableSubroutine.typeOf(name);
+    }
+
+    return [found, kind, type, index];
   }
 
   /**
@@ -358,17 +395,15 @@ class CompilationEngine {
    */
   compileClassVarDec() {
     // ('static' | 'field')
-    const staticOrField = ["STATIC", "FIELD"];
-
     let category;
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
-      staticOrField.includes(this.tokenizer.keyWord())
+      CompilationEngine.staticOrField.includes(this.tokenizer.keyWord())
     ) {
-      category = this.process("KEYWORD", staticOrField);
+      category = this.process("KEYWORD", CompilationEngine.staticOrField);
     } else {
       throw new Error(
-        `Expected keyword in ${staticOrField}, but found ${this.tokenizer._currentToken()}`,
+        `Expected keyword in ${CompilationEngine.staticOrField}, but found ${this.tokenizer._currentToken()}`,
       );
     }
 
@@ -410,14 +445,13 @@ class CompilationEngine {
       this.symbolTableSubroutine.define("this", this.className, "ARG");
     }
 
-    let returnType;
     if (
       this.tokenizer.tokenType() === "KEYWORD" &&
       this.tokenizer.keyWord() === "VOID"
     ) {
-      returnType = this.process("KEYWORD", "VOID");
+      this.process("KEYWORD", "VOID");
     } else {
-      returnType = this.processType();
+      this.processType();
     }
 
     const subroutineName = this.processIdentifier(true, "SUBROUTINE");
@@ -560,26 +594,23 @@ class CompilationEngine {
 
     const variableName = this.processIdentifier(false);
 
+    const [found, variableKind, variableType, variableIndex] =
+      this.search(variableName);
+
+    if (!found) {
+      throw new Error(`Undeclared variable '${variableName}'`);
+    }
+
     if (
       this.tokenizer.tokenType() === "SYMBOL" &&
       this.tokenizer.symbol() === "["
     ) {
       isArray = true;
-      let arrVarIndex;
-      let arrVarKind = this.symbolTableSubroutine.kindOf(variableName);
-      if (arrVarKind === "NONE") {
-        arrVarKind = this.symbolTableClass.kindOf(variableName);
-        if (arrVarKind === "NONE") {
-          throw new Error(`Undeclared variable '${variableName}'`);
-        }
-        arrVarIndex = this.symbolTableClass.indexOf(variableName);
-      } else {
-        arrVarIndex = this.symbolTableSubroutine.indexOf(variableName);
-      }
 
-      const arrVarSegment = CompilationEngine.kindsSegmentsMap[arrVarKind];
-
-      this.vmWriter.writePush(arrVarSegment, arrVarIndex);
+      this.vmWriter.writePush(
+        CompilationEngine.kindsSegmentsMap[variableKind],
+        variableIndex,
+      );
 
       this.process("SYMBOL", "[");
       this.compileExpression();
@@ -589,10 +620,7 @@ class CompilationEngine {
     }
 
     this.process("SYMBOL", "=");
-
     this.compileExpression();
-
-    this.process("SYMBOL", ";");
 
     if (isArray) {
       this.vmWriter.writePop("TEMP", 0);
@@ -600,23 +628,13 @@ class CompilationEngine {
       this.vmWriter.writePush("TEMP", 0);
       this.vmWriter.writePop("THAT", 0);
     } else {
-      let variableIndex;
-      let variableKind = this.symbolTableSubroutine.kindOf(variableName);
-      if (variableKind === "NONE") {
-        variableKind = this.symbolTableClass.kindOf(variableName);
-        if (variableKind === "NONE") {
-          throw new Error(`Undeclared variable '${variableName}'`);
-        }
-        variableIndex = this.symbolTableClass.indexOf(variableName);
-      } else {
-        variableIndex = this.symbolTableSubroutine.indexOf(variableName);
-      }
-
       this.vmWriter.writePop(
         CompilationEngine.kindsSegmentsMap[variableKind],
         variableIndex,
       );
     }
+
+    this.process("SYMBOL", ";");
   }
 
   /**
@@ -707,6 +725,7 @@ class CompilationEngine {
     ) {
       this.compileExpression();
     } else {
+      // void subroutine -- all subroutines must push a value to the stack
       this.vmWriter.writePush("CONSTANT", 0);
     }
     this.vmWriter.writeReturn();
@@ -788,35 +807,13 @@ class CompilationEngine {
         );
       } else if (lookaheadVal === ".") {
         // ...called on class or variable
-        let isVariable = true;
-
         const classOrVarName = this.processIdentifier(false);
 
-        let varType;
-        let varIndex;
-        let classOrVarKind = this.symbolTableSubroutine.kindOf(classOrVarName);
-        if (classOrVarKind === "NONE") {
-          classOrVarKind = this.symbolTableClass.kindOf(classOrVarName);
-          if (classOrVarKind === "NONE") {
-            // function or constructor
-            isVariable = false;
-          } else {
-            // method of class-level object
-            varType = this.symbolTableClass.typeOf(classOrVarName);
-            varIndex = this.symbolTableClass.indexOf(classOrVarName);
-
-            this.vmWriter.writePush(
-              CompilationEngine.kindsSegmentsMap[classOrVarKind],
-              varIndex,
-            );
-          }
-        } else {
-          // method of subroutine-level object
-          varType = this.symbolTableSubroutine.typeOf(classOrVarName);
-          varIndex = this.symbolTableSubroutine.indexOf(classOrVarName);
-
+        const [isVariable, varKind, varType, varIndex] =
+          this.search(classOrVarName);
+        if (isVariable) {
           this.vmWriter.writePush(
-            CompilationEngine.kindsSegmentsMap[classOrVarKind],
+            CompilationEngine.kindsSegmentsMap[varKind],
             varIndex,
           );
         }
@@ -905,21 +902,17 @@ class CompilationEngine {
           this.tokenizer.symbol() === "["
         ) {
           // array access
-          let arrVarIndex;
-          let arrVarKind = this.symbolTableSubroutine.kindOf(variableName);
-          if (arrVarKind === "NONE") {
-            arrVarKind = this.symbolTableClass.kindOf(variableName);
-            if (arrVarKind === "NONE") {
-              throw new Error(`Undeclared variable '${variableName}'`);
-            }
-            arrVarIndex = this.symbolTableClass.indexOf(variableName);
-          } else {
-            arrVarIndex = this.symbolTableSubroutine.indexOf(variableName);
+          const [found, arrVarKind, arrVarType, arrVarIndex] =
+            this.search(variableName);
+
+          if (!found) {
+            throw new Error(`Undeclared variable '${variableName}'`);
           }
 
-          const arrVarSegment = CompilationEngine.kindsSegmentsMap[arrVarKind];
-
-          this.vmWriter.writePush(arrVarSegment, arrVarIndex);
+          this.vmWriter.writePush(
+            CompilationEngine.kindsSegmentsMap[arrVarKind],
+            arrVarIndex,
+          );
 
           this.process("SYMBOL", "[");
           this.compileExpression();
@@ -931,16 +924,11 @@ class CompilationEngine {
           this.vmWriter.writePush("THAT", 0);
         } else {
           // non-array variable
-          let variableIndex;
-          let variableKind = this.symbolTableSubroutine.kindOf(variableName);
-          if (variableKind === "NONE") {
-            variableKind = this.symbolTableClass.kindOf(variableName);
-            if (variableKind === "NONE") {
-              throw new Error(`Undeclared variable '${variableName}'`);
-            }
-            variableIndex = this.symbolTableClass.indexOf(variableName);
-          } else {
-            variableIndex = this.symbolTableSubroutine.indexOf(variableName);
+          const [found, variableKind, variableType, variableIndex] =
+            this.search(variableName);
+
+          if (!found) {
+            throw new Error(`Undeclared variable '${variableName}'`);
           }
 
           this.vmWriter.writePush(
@@ -954,7 +942,7 @@ class CompilationEngine {
 
   /**
    * Compiles a (possibly empty) comma-separated list of expressions.
-   * @returns An integer representing the number of expressions in the list.
+   * @returns {number} An integer representing the number of expressions in the list.
    */
   compileExpressionList() {
     let count = 0;
@@ -1026,7 +1014,7 @@ class SymbolTable {
    *
    * @param {string} name The name of the new variable
    * @param {string} type The type of the new variable
-   * @param {("STATIC"|"FIELD"|"ARG"|"VAR")} kind The kind of variable being added
+   * @param {Kind} kind The kind of variable being added
    */
   define(name, type, kind) {
     let index;
@@ -1056,8 +1044,8 @@ class SymbolTable {
 
   /**
    * Get the count of variables of the kind requested.
-   * @param {("STATIC"|"FIELD"|"ARG"|"VAR")} kind The kind of variable
-   * @returns The count of the kind of variable requested
+   * @param {Kind} kind The kind of variable
+   * @returns {number} The count of the kind of variable requested
    */
   varCount(kind) {
     switch (kind) {
@@ -1075,7 +1063,7 @@ class SymbolTable {
   /**
    * Get the specified identifier's kind.
    * @param {string} name The name of an identifier
-   * @returns The specified identifier's kind, or "NONE" if the identifier is not in the table
+   * @returns {Kind | "NONE"} The specified identifier's kind, or `"NONE"` if the identifier is not in the table
    */
   kindOf(name) {
     for (const symbol of this.table) {
@@ -1089,7 +1077,7 @@ class SymbolTable {
   /**
    * Get the specified variable's type.
    * @param {string} name The name of a variable
-   * @returns The specified variable's type
+   * @returns {string | undefined} The specified variable's type
    */
   typeOf(name) {
     for (const symbol of this.table) {
@@ -1102,7 +1090,7 @@ class SymbolTable {
   /**
    * Get the specified variable's index.
    * @param {string} name The name of a variable
-   * @returns The specified variable's index
+   * @returns {number | undefined} The specified variable's index
    */
   indexOf(name) {
     for (const symbol of this.table) {
